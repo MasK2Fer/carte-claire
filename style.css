@@ -197,7 +197,7 @@ table.ledger { width: 100%; min-width: 980px; border-collapse: collapse; font-si
 .intro { font-size: var(--text-sm); color: var(--color-muted); max-width: 65ch; }
 .intro a { color: var(--color-ink); }
 
-.tabs { position: fixed; inset: auto 0 0 0; z-index: var(--z-sticky); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 840px; margin-inline: auto; padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--color-ink); }
+.tabs { position: fixed; inset: auto 0 0 0; z-index: var(--z-sticky); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 840px; margin-inline: auto; padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--color-ink); }
 .tab { appearance: none; min-height: var(--bar-h); padding: var(--space-xs) var(--space-2xs); border: 0; border-top: var(--rule-bar) solid transparent; background: transparent; color: var(--color-paper); font: 500 var(--text-sm)/1.1 var(--font-display); cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out); }
 .tab { position: relative; z-index: 1; }
 @media (hover: hover) { .tab:not([aria-selected="true"]):hover { background: var(--color-ink-2); } }
@@ -408,6 +408,23 @@ input[type="color"] { flex: none; width: 48px; height: 48px; padding: 3px; borde
 .choix { grid-template-columns: minmax(0, 1fr) auto auto; }
 .neuf { font-size: var(--text-sm); color: var(--color-ink-2); }
 .neuf ul { margin: 0; padding-left: var(--space-md); display: flex; flex-direction: column; gap: var(--space-2xs); }
+
+/* Ventes par service */
+.seg.deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.seg.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.seg.deux button, .seg.trois button { grid-column: auto; }
+.field .seg button { min-height: 42px; }
+input[type="date"] { width: 100%; min-width: 0; min-height: 44px; padding: var(--space-xs) var(--space-sm); border: var(--rule-hair) solid var(--color-muted); border-radius: var(--radius-pill); background: var(--color-sheet); color: var(--color-ink); font: 400 var(--text-md)/1.3 var(--font-body); appearance: none; -webkit-appearance: none; }
+.vente { display: grid; grid-template-columns: minmax(0, 1fr) 44px 64px 44px; align-items: center; gap: var(--space-2xs); padding: var(--space-xs) var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.vente input[type="number"] { padding-inline: var(--space-2xs); text-align: center; appearance: textfield; -moz-appearance: textfield; }
+.vente input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.rang { appearance: none; display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: var(--space-sm); min-height: 52px; padding: var(--space-xs) var(--space-md); border: 0; border-bottom: var(--rule-hair) solid var(--color-rule); background: transparent; color: var(--color-ink); font: 400 var(--text-md)/1.3 var(--font-body); text-align: left; cursor: pointer; }
+.rang[aria-pressed="true"] { background: var(--color-paper-2); }
+.bilan-service { position: sticky; bottom: calc(var(--bar-h) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-raised); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-md); margin-inline: calc(var(--space-md) * -1); padding: var(--space-sm) var(--space-md); background: var(--color-sheet); border-top: var(--rule-bar) solid var(--color-ink); }
+.bilan-service .ecart { flex: 1 1 100%; color: var(--color-error); }
+.bilan-service .ecart.ok { color: var(--color-success-ink); }
+.gros { font-size: var(--text-3xl); line-height: 1.1; color: var(--color-ink); }
+@media (max-width: 420px) { .tab { font-size: var(--text-xs); } }
 
 /* Impression du tableau des allergènes : A4 paysage, clair, sans les menus */
 .print-only { display: none; }

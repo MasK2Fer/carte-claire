@@ -14,6 +14,7 @@ La carte client ne reçoit que les plats, leurs prix de vente et leurs allergèn
 - **Boissons** : fiches à part, avec ou sans alcool, et leur propre coût visé.
 - **Menus** : étapes et choix pris dans les fiches ; coût minimum, moyen et maximum. Prix HT = prix du menu × (somme des prix HT à la carte ÷ somme des prix TTC), soit la ventilation du BOI-TVA-LIQ-30-20-10-20, § 80 (18 € TTC avec vin → 16,02 € HT).
 - **TVA** : 10 % sur place et 20 % sur l'alcool par défaut, réglables dans Marges.
+- **Ventes** : quantités par service (midi, soir), dans l'ordre du ticket de caisse, avec contrôle sur le total du ticket. Prix et coûts sont figés au moment de la saisie. Résultats par jour, 7 ou 30 jours ; les conseils comparent les plats d'une même famille.
 - **Sauvegarde** : un fichier JSON à garder ou à restaurer sur un autre appareil. Un fichier incomplet est refusé, pour ne jamais perdre un allergène en silence.
 - Données d'exemple ; les prix des ingrédients sont fictifs.
 - L'import photo, le scan de code-barres et la lecture de facture sont simulés.

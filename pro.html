@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#C8CED5">
 <meta name="description" content="Espace restaurateur de la maquette Carte Claire : recettes, tableau des allergènes, carte client et marges.">
 <title>Carte Claire · Restaurateur</title>
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body class="locked app pro">
 <div class="gate" id="gate">
@@ -30,6 +30,7 @@
   </header>
   <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur et mettent à jour la carte client sur ce même téléphone.</p>
   <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
+    <li><b>24 décembre 2026</b> : ventes par service, marge du jour et plats qui rapportent le plus.</li>
     <li><b>24 décembre 2026</b> : menus et formules, boissons avec la TVA de l’alcool, taux de TVA réglables.</li>
     <li><b>24 décembre 2026</b> : tes propres ingrédients, les pertes, les préparations maison et la sauvegarde dans un fichier.</li>
     <li><b>24 décembre 2026</b> : carte client aux couleurs du restaurant.</li>
@@ -42,6 +43,7 @@
   <button class="tab" role="tab" id="tab-recettes" data-tab="recettes" aria-selected="true">Recettes</button>
   <button class="tab" role="tab" id="tab-allergenes" data-tab="allergenes" aria-selected="false">Allergènes</button>
   <button class="tab" role="tab" id="tab-carte" data-tab="carte" aria-selected="false">Carte client</button>
+  <button class="tab" role="tab" id="tab-ventes" data-tab="ventes" aria-selected="false">Ventes</button>
   <button class="tab" role="tab" id="tab-marges" data-tab="marges" aria-selected="false">Marges</button>
 </nav>
 
@@ -49,7 +51,7 @@
 <div id="toast-root"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="commun.js?v=6"></script>
+<script src="commun.js?v=7"></script>
 <script>
 (function () {
   "use strict";
@@ -163,20 +165,26 @@
   var state;
   try { state = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { state = null; }
   if (!state || !state.recettes) state = SAMPLE();
+  function localLu() { try { return !!localStorage.getItem(KEY); } catch (e) { return false; } }
   function completerEtat() { // saisies faites avant l'ajout des préparations, des menus et des taux de TVA
     if (!state.preparations) state.preparations = [];
     if (!state.menus) state.menus = [];
     if (!state.cibleB) state.cibleB = 25;
+    if (!state.ventes) state.ventes = [];
+    if (!state.ordre) state.ordre = [];
+    // Famille d'un plat : sert à comparer une entrée avec une entrée. Sans choix : plat.
+    state.recettes.forEach(function (x) { if (!boisson(x) && !x.fam) x.fam = x.nom === "Velouté de champignons" ? "entree" : x.nom === "Moelleux au chocolat" ? "dessert" : "plat"; });
     if (state.tvaR == null) state.tvaR = 10;
     if (state.tvaN == null) state.tvaN = 20;
   }
+  var premiere = !localLu();
   completerEtat();
   CC.completer(state.recettes);
   var tab = "recettes";
-  try { var t0 = (location.hash || "").replace("#", ""); if (["recettes", "allergenes", "carte", "marges"].indexOf(t0) >= 0) tab = t0; } catch (e) {}
+  try { var t0 = (location.hash || "").replace("#", ""); if (["recettes", "allergenes", "carte", "ventes", "marges"].indexOf(t0) >= 0) tab = t0; } catch (e) {}
   var clientSel = []; // jamais enregistré : reste en mémoire seulement
   var pendingInvoice = null;
-  var confirmReset = false;
+  var confirmReset = false, viderTout = false;
 
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} CC.ecrireCarte(snapshot()); }
 
@@ -402,6 +410,7 @@
     if (tab === "recettes") { v.innerHTML = vRecettes(); filterList(); }
     if (tab === "allergenes") v.innerHTML = vAllergenes();
     if (tab === "carte") { v.innerHTML = vCarte(); CC.habiller(document.getElementById("apercu"), state.theme); drawQR(); }
+    if (tab === "ventes") v.innerHTML = vVentes();
     if (tab === "marges") v.innerHTML = vMarges();
   }
 
@@ -512,7 +521,7 @@
   function vSauvegarde() {
     var h = '<div class="card" id="sauvegarde"><p class="label">Sauvegarde</p>';
     if (aRestaurer) {
-      h += '<div class="confirm"><b>Remplacer tes fiches par celles du fichier ?</b><span class="small">' + esc(aRestaurer.resto) + " : " + aRestaurer.recettes.length + " plats et boissons, " + aRestaurer.menus.length + " menus, " + aRestaurer.preparations.length + " préparations, " + aRestaurer.ingredients.length + ' ingrédients. Ce qui est à l\'écran sera perdu.</span><div class="row"><button class="btn danger" data-act="rest-yes">Oui, remplacer</button><button class="btn" data-act="rest-no">Annuler</button></div></div></div>';
+      h += '<div class="confirm"><b>Remplacer tes fiches par celles du fichier ?</b><span class="small">' + esc(aRestaurer.resto) + " : " + aRestaurer.recettes.length + " plats et boissons, " + aRestaurer.menus.length + " menus, " + aRestaurer.preparations.length + " préparations, " + aRestaurer.ventes.length + " services, " + aRestaurer.ingredients.length + ' ingrédients. Ce qui est à l\'écran sera perdu.</span><div class="row"><button class="btn danger" data-act="rest-yes">Oui, remplacer</button><button class="btn" data-act="rest-no">Annuler</button></div></div></div>';
       return h;
     }
     h += '<p class="small muted">Tes fiches ne sont que dans ce navigateur. Sur iPhone, Safari peut les effacer après 7 jours sans visite : garde un fichier dans Fichiers ou envoie-le-toi par mail.</p>';
@@ -555,7 +564,11 @@
     };
     var n = { resto: T(d.resto, 80), cible: N(d.cible, 80) || 25, cibleB: N(d.cibleB, 80) || 25, tvaR: d.tvaR == null ? 10 : N(d.tvaR, 50), tvaN: d.tvaN == null ? 20 : N(d.tvaN, 50), lang: CC.LANGS.indexOf(d.lang) >= 0 ? d.lang : "fr", theme: CC.nettoyer(d.theme),
       ingredients: d.ingredients.map(function (g) { var x = { id: T(g.id, 40), nom: T(g.nom), unite: U(g.unite), prix: N(g.prix), al: AL(g.al), perte: N(g.perte, 95) }; if (g.src) x.src = T(g.src, 60); return x; }),
-      recettes: d.recettes.map(function (r) { var x = fiche(r); x.prix = N(r.prix); x.noms = LG(r.noms); if (r.cat === "boisson") x.cat = "boisson"; if (r.alcool === true) x.alcool = true; return x; }),
+      recettes: d.recettes.map(function (r) { var x = fiche(r); x.prix = N(r.prix); x.noms = LG(r.noms); if (r.cat === "boisson") x.cat = "boisson"; else x.fam = FAMILLES.hasOwnProperty(r.fam) ? r.fam : "plat"; if (r.alcool === true) x.alcool = true; return x; }),
+      ordre: (Array.isArray(d.ordre) ? d.ordre : []).map(function (x) { return T(x, 40); }),
+      ventes: (Array.isArray(d.ventes) ? d.ventes : []).filter(function (v) { return v && /^\d{4}-\d\d-\d\d$/.test(v.date) && SERVICES.hasOwnProperty(v.service); }).map(function (v) {
+        var x = { date: v.date, service: v.service, ticket: N(v.ticket), lignes: (Array.isArray(v.lignes) ? v.lignes : []).map(function (l) { return { id: T(l.id, 40), nom: T(l.nom), type: ["plat", "boisson", "menu"].indexOf(l.type) >= 0 ? l.type : "plat", prix: N(l.prix), ht: N(l.ht), cout: N(l.cout), q: Math.round(N(l.q, 9999)) }; }) };
+        if (v.ex === true) x.ex = true; return x; }),
       menus: (Array.isArray(d.menus) ? d.menus : []).map(function (m) { return { id: T(m.id, 40), nom: T(m.nom), noms: LG(m.noms), prix: N(m.prix),
         etapes: (Array.isArray(m.etapes) ? m.etapes : []).map(function (e) { return { type: CC.ETAPES.hasOwnProperty(e.type) ? e.type : "plat", choix: (Array.isArray(e.choix) ? e.choix : []).map(function (x) { return T(x, 40); }) }; }) }; }),
       preparations: (Array.isArray(d.preparations) ? d.preparations : []).map(function (r) { var x = fiche(r); x.prep = true; x.rendement = N(r.rendement) || 1; x.unite = U(r.unite); return x; }),
@@ -681,6 +694,154 @@
     img.src = url;
   }
 
+  // ---------- Ventes par service ----------
+  // Une vente garde le prix et le coût du jour : changer une fiche plus tard ne réécrit pas le passé.
+  var FAMILLES = { entree: "Entrée", plat: "Plat", dessert: "Dessert", autre: "Autre (fromage, à partager…)" };
+  var SERVICES = { midi: "Midi", soir: "Soir" }, vue = "saisie", periode = 7, rang = null;
+  function iso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function decale(j, n) { var p = j.split("-"); return iso(new Date(+p[0], p[1] - 1, +p[2] + n, 12)); }
+  function maintenant() { // avant 5 h du matin, on est encore dans le service de la veille au soir
+    var d = new Date(), h = d.getHours(); if (h < 5) d.setDate(d.getDate() - 1);
+    return { date: iso(d), service: h >= 5 && h < 17 ? "midi" : "soir" };
+  }
+  var quand = maintenant();
+  function jourFr(j, long) { var p = j.split("-"); return new Date(+p[0], p[1] - 1, +p[2], 12).toLocaleDateString("fr-FR", long ? { weekday: "long", day: "numeric", month: "long" } : { weekday: "short", day: "numeric", month: "short" }); }
+  function articles() {
+    var l = state.recettes.map(function (x) { return { id: x.id, nom: x.nom, type: boisson(x) ? "boisson" : "plat", prix: x.prix, ht: ht(x), cout: cout(x) }; })
+      .concat(state.menus.map(function (m) { var t = calcMenu(m); return { id: m.id, nom: m.nom, type: "menu", prix: m.prix, ht: t.ht, cout: t.moy }; }));
+    var pos = function (x) { var i = state.ordre.indexOf(x.id); return i < 0 ? 1e6 : i; };
+    return l.map(function (x, i) { return [pos(x), i, x]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
+  }
+  function service(creer) {
+    var v = state.ventes.filter(function (x) { return x.date === quand.date && x.service === quand.service; })[0];
+    if (!v && creer) { v = { date: quand.date, service: quand.service, lignes: [], ticket: 0 }; state.ventes.push(v); }
+    return v || { lignes: [], ticket: 0 };
+  }
+  function total(lignes) {
+    var t = { ttc: 0, ht: 0, cout: 0, q: 0 };
+    lignes.forEach(function (l) { t.q += l.q; t.ttc += l.q * l.prix; t.ht += l.q * l.ht; t.cout += l.q * l.cout; });
+    t.reste = t.ht - t.cout; t.r = t.ht > 0 ? t.cout / t.ht : 0; return t;
+  }
+  function vendre(id, q) {
+    var v = service(true), l = v.lignes.filter(function (x) { return x.id === id; })[0];
+    q = Math.min(9999, Math.max(0, Math.round(q) || 0));
+    if (l) l.q = q; else if (q) { var a = articles().filter(function (x) { return x.id === id; })[0]; if (!a) return; a.q = q; v.lignes.push(a); }
+    nettoyerService(v); touch();
+  }
+  function nettoyerService(v) {
+    v.lignes = v.lignes.filter(function (x) { return x.q > 0; });
+    if (!v.lignes.length && !v.ticket) state.ventes = state.ventes.filter(function (x) { return x !== v; });
+  }
+  function bilanService() {
+    var v = service(), t = total(v.lignes);
+    if (!t.q) return '<span class="muted">Rien de saisi pour ce service.</span>';
+    var h = '<span><b class="num">' + eur(t.ttc) + '</b> TTC</span><span>Il reste <b class="num">' + eur(t.reste) + '</b> HT</span><span class="pill ' + (t.r > state.cible / 100 ? "bad" : "ok") + '">' + pct(t.r) + "</span>";
+    if (v.ticket) {
+      var e = Math.round((v.ticket - t.ttc) * 100) / 100;
+      h += e === 0 ? '<span class="ecart ok">Identique au ticket.</span>' : '<span class="ecart">' + (e > 0 ? "Il manque " : "Il y a en trop ") + '<b class="num">' + eur(Math.abs(e)) + "</b> par rapport au ticket.</span>";
+    }
+    return h;
+  }
+  function vVentes() {
+    var h = '<h2>Ventes</h2><div class="seg deux" role="group" aria-label="Affichage"><button id="vv-saisie" data-act="v-vue" data-k="saisie" aria-pressed="' + (vue === "saisie") + '">Saisir un service</button><button id="vv-bilan" data-act="v-vue" data-k="bilan" aria-pressed="' + (vue === "bilan") + '">Résultats</button></div>';
+    if (state.ventes.some(function (v) { return v.ex; })) h += '<div class="alert rappel"><span class="small">Les ventes des jours passés sont des exemples.</span><div class="row"><button class="btn" data-act="v-vider">Effacer les exemples</button></div></div>';
+    return h + (vue === "bilan" ? vBilan() : rang ? vRang() : vSaisie());
+  }
+  function vSaisie() {
+    var v = service(), l = articles(), ids = l.map(function (x) { return x.id; });
+    l = l.concat(v.lignes.filter(function (x) { return ids.indexOf(x.id) < 0; })); // vendu ce jour-là, retiré de la carte depuis
+    if (!l.length) return '<div class="card"><p>Crée d\'abord tes plats dans Recettes, puis reviens saisir tes ventes ici.</p></div>';
+    var h = '<div class="grid2 serre"><div class="field"><label class="label" for="v-date">Jour</label><input id="v-date" type="date" max="' + iso(new Date()) + '" value="' + quand.date + '"></div><div class="field"><span class="label" id="v-serv">Service</span><div class="seg deux" role="group" aria-labelledby="v-serv">';
+    Object.keys(SERVICES).forEach(function (k) { h += '<button id="vs-' + k + '" data-act="v-service" data-k="' + k + '" aria-pressed="' + (k === quand.service) + '">' + SERVICES[k] + "</button>"; });
+    h += '</div></div></div><p class="small muted">Recopie les quantités de ton ticket de caisse : « Suivant » sur le clavier passe à la ligne d\'après. Tout s\'enregistre au fur et à mesure.</p>';
+    h += '<div class="row"><button class="btn" data-act="v-rang">' + (state.ordre.length ? "Changer l'ordre" : "Ranger comme mon ticket") + "</button></div>";
+    h += '<div class="list ventes">';
+    l.forEach(function (a) {
+      var x = v.lignes.filter(function (y) { return y.id === a.id; })[0], n = esc(a.nom);
+      h += '<div class="vente"><label for="vq-' + esc(a.id) + '">' + n + (a.type === "menu" ? ' <span class="small muted">menu</span>' : "") + '</label><button class="icon-btn" data-act="v-moins" data-id="' + esc(a.id) + '" aria-label="Un de moins : ' + n + '">−</button><input id="vq-' + esc(a.id) + '" data-vq="' + esc(a.id) + '" type="number" inputmode="numeric" enterkeyhint="next" min="0" step="1" placeholder="0" value="' + (x ? x.q : "") + '"><button class="icon-btn" data-act="v-plus" data-id="' + esc(a.id) + '" aria-label="Un de plus : ' + n + '">+</button></div>';
+    });
+    h += "</div>";
+    if (state.menus.length) h += '<p class="small muted">Menus : compte le nombre de menus vendus, sans recompter leurs plats au-dessus. Leur coût est une moyenne des choix possibles.</p>';
+    h += '<div class="field"><label class="label" for="v-ticket">Total TTC du ticket (facultatif)</label><input id="v-ticket" type="number" inputmode="decimal" min="0" step="any" value="' + (v.ticket || "") + '" placeholder="Pour vérifier qu\'il ne manque rien"></div>';
+    return h + '<div class="bilan-service" id="v-bilan" role="status">' + bilanService() + "</div>";
+  }
+  function vRang() {
+    var l = articles();
+    var h = '<div class="card"><p class="label">Dans quel ordre est ton ticket ?</p><p class="small muted">Prends un ticket de caisse et touche tes fiches une par une, de haut en bas. Celles que tu ne touches pas restent à la fin.</p><div class="row"><button class="btn primary" data-act="v-rang-ok"' + (rang.length ? "" : " disabled") + '>Terminé</button><button class="btn" data-act="v-rang-zero">Recommencer</button><button class="btn ghost" data-act="v-rang-non">Annuler</button></div></div><div class="list">';
+    l.forEach(function (a) { var i = rang.indexOf(a.id); h += '<button class="rang" id="vr-' + esc(a.id) + '" data-act="v-touche" data-id="' + esc(a.id) + '" aria-pressed="' + (i >= 0) + '"><span class="num">' + (i < 0 ? "–" : i + 1) + "</span><span>" + esc(a.nom) + "</span></button>"; });
+    return h + "</div>";
+  }
+  function vBilan() {
+    var fin = quand.date, debut = decale(fin, 1 - periode), vs = state.ventes.filter(function (v) { return v.date >= debut && v.date <= fin && v.lignes.length; });
+    var h = '<div class="field"><label class="label" for="v-date">Jusqu\'au</label><input id="v-date" type="date" max="' + iso(new Date()) + '" value="' + fin + '"></div><div class="seg trois" role="group" aria-label="Période">';
+    [[1, "Ce jour"], [7, "7 jours"], [30, "30 jours"]].forEach(function (p) { h += '<button id="vp-' + p[0] + '" data-act="v-periode" data-k="' + p[0] + '" aria-pressed="' + (p[0] === periode) + '">' + p[1] + "</button>"; });
+    h += "</div>";
+    if (!vs.length) return h + '<div class="card"><p>Aucune vente saisie sur cette période.</p></div>';
+    var toutes = [].concat.apply([], vs.map(function (v) { return v.lignes; })), t = total(toutes), par = {};
+    toutes.forEach(function (l) { var x = par[l.id] || (par[l.id] = { id: l.id, nom: l.nom, type: l.type, l: [] }); x.l.push(l); x.nom = l.nom; });
+    var arts = Object.keys(par).map(function (k) { var x = par[k]; x.t = total(x.l); x.u = x.t.reste / x.t.q; return x; });
+    h += '<div class="card"><p class="label">' + (periode === 1 ? "Ce jour" : "Du " + jourFr(debut) + " au " + jourFr(fin)) + '</p><p class="gros num">' + eur(t.reste) + '</p><p>Ce qu\'il reste hors taxes, une fois les produits payés.</p><div class="meta"><span>Ventes <span class="num">' + eur(t.ttc) + '</span> TTC, soit <span class="num">' + eur(t.ht) + '</span> HT</span><span>Produits <span class="num">' + eur(t.cout) + '</span></span><span class="pill ' + (t.r > state.cible / 100 ? "bad" : "ok") + '">' + pct(t.r) + '</span></div><p class="small muted">Salaires, loyer et charges ne sont pas déduits. Les coûts suivent tes fiches : une perte ou un cadeau non saisi n\'y est pas.</p></div>';
+    // Service par service
+    var jours = uniq(vs.map(function (v) { return v.date; })).sort().reverse();
+    h += '<div class="card"><p class="label">Reste par service (HT)</p><table class="ing-table"><thead><tr><th>Jour</th><th class="r">Midi</th><th class="r">Soir</th><th class="r">Total</th></tr></thead><tbody>';
+    jours.forEach(function (j) {
+      var c = Object.keys(SERVICES).map(function (k) { var v = vs.filter(function (x) { return x.date === j && x.service === k; })[0]; return v ? total(v.lignes).reste : null; });
+      var f = function (x) { return x == null ? "–" : nb(x, 0) + " €"; };
+      h += "<tr><td>" + jourFr(j) + '</td><td class="r num">' + f(c[0]) + '</td><td class="r num">' + f(c[1]) + '</td><td class="r num">' + f((c[0] || 0) + (c[1] || 0)) + "</td></tr>";
+    });
+    h += "</tbody></table></div>";
+    // Classements
+    var classe = function (titre, l, val, txt, note) {
+      var max = val(l[0]) || 1;
+      return '<div class="card"><p class="label">' + titre + "</p>" + l.slice(0, 8).map(function (x) { return '<div class="bar-row"><span>' + esc(x.nom) + '</span><span class="num small">' + txt(x) + '</span><div class="bar" aria-hidden="true"><i style="width:' + Math.max(0, val(x) / max * 100).toFixed(1) + '%"></i></div></div>'; }).join("") + '<p class="small muted">' + note + "</p></div>";
+    };
+    var gain = arts.slice().sort(function (a, b) { return b.t.reste - a.t.reste; }), vendu = arts.slice().sort(function (a, b) { return b.t.q - a.t.q; });
+    h += classe("Ce qui rapporte le plus", gain, function (x) { return x.t.reste; }, function (x) { return eur(x.t.reste); }, "Total gagné hors taxes sur la période, après le coût des produits.");
+    h += classe("Le plus vendu", vendu, function (x) { return x.t.q; }, function (x) { return nb(x.t.q) + " vendus"; }, "Plats, boissons et menus confondus.");
+    // Conseils : dans une même famille, et seulement avec assez de ventes pour comparer
+    var avis = "";
+    Object.keys(FAMILLES).forEach(function (k) {
+      var pl = arts.filter(function (x) { var f = parId(state.recettes, x.id); return x.type === "plat" && ((f && f.fam) || "plat") === k; }), n = pl.reduce(function (a, x) { return a + x.t.q; }, 0);
+      if (k === "autre" || pl.length < 3 || n < 30) return;
+      var qm = n / pl.length, um = pl.reduce(function (a, x) { return a + x.t.reste; }, 0) / n;
+      var li = function (l) { return l.map(function (x) { return esc(x.nom) + " (" + eur(x.u) + " par assiette)"; }).join(", "); };
+      var revoir = pl.filter(function (x) { return x.t.q >= qm && x.u < um * 0.95; }), pousser = pl.filter(function (x) { return x.t.q < qm && x.u > um * 1.05; });
+      if (!revoir.length && !pousser.length) return;
+      avis += '<p class="label">' + { entree: "Entrées", plat: "Plats", dessert: "Desserts" }[k] + "</p>";
+      if (revoir.length) avis += "<p><b>Se vend bien, mais rapporte moins :</b> " + li(revoir) + ". Revois le prix ou la recette.</p>";
+      if (pousser.length) avis += "<p><b>Rapporte bien, mais se vend peu :</b> " + li(pousser) + ". À faire proposer en salle.</p>";
+      avis += '<p class="small muted">Moyenne de la famille : <span class="num">' + eur(um) + "</span> par assiette, hors taxes.</p>";
+    });
+    if (avis) h += '<div class="card"><h3>À regarder</h3>' + avis + "</div>";
+    return h;
+  }
+  function clicVentes(act, b) {
+    var garde = function () { render(); var e = document.getElementById(b.id); if (e) e.focus({ preventScroll: true }); };
+    if (act === "v-vue") { vue = b.dataset.k; rang = null; garde(); }
+    if (act === "v-service") { quand.service = b.dataset.k; garde(); }
+    if (act === "v-periode") { periode = +b.dataset.k; garde(); }
+    if (act === "v-vider") { state.ventes = state.ventes.filter(function (v) { return !v.ex; }); touch(); render(); toast("Exemples effacés"); }
+    if (act === "v-moins" || act === "v-plus") {
+      var i = document.getElementById("vq-" + b.dataset.id), q = Math.max(0, (parseInt(i.value, 10) || 0) + (act === "v-plus" ? 1 : -1));
+      i.value = q || ""; vendre(b.dataset.id, q); document.getElementById("v-bilan").innerHTML = bilanService();
+    }
+    if (act === "v-rang") { rang = []; render(); window.scrollTo(0, 0); }
+    if (act === "v-rang-non") { rang = null; render(); }
+    if (act === "v-rang-zero") { rang = []; render(); }
+    if (act === "v-touche") { var k = rang.indexOf(b.dataset.id); if (k < 0) rang.push(b.dataset.id); else rang.splice(k, 1); garde(); }
+    if (act === "v-rang-ok") { state.ordre = rang.concat(articles().map(function (x) { return x.id; }).filter(function (id) { return rang.indexOf(id) < 0; })); rang = null; touch(); render(); window.scrollTo(0, 0); toast("Ordre enregistré"); }
+  }
+  // Six jours d'exemple avant aujourd'hui, pour montrer les résultats dès la première visite
+  function ventesExemple() {
+    var q = { r1: [6, 9], r2: [14, 11], r3: [5, 12], r4: [12, 10], r5: [9, 14], r6: [6, 19], r7: [11, 9], m_marche: [8, 5] }, mult = [0.8, 1, 0.9, 1.1, 1.4, 1.5], a = articles();
+    mult.forEach(function (m, j) {
+      ["midi", "soir"].forEach(function (s, k) {
+        state.ventes.push({ ex: true, date: decale(iso(new Date()), j - 6), service: s, ticket: 0, lignes: a.filter(function (x) { return q[x.id]; }).map(function (x) { var y = JSON.parse(JSON.stringify(x)); y.q = Math.round(q[x.id][k] * m); return y; }) });
+      });
+    });
+  }
+  if (premiere) ventesExemple();
+
   var tvaOuvert = false;
   function vMarges() {
     var tri = function (a, b) { return ratio(b) / cible(b) - ratio(a) / cible(a); };
@@ -729,7 +890,9 @@
     });
     h += "</tbody></table></div></details><p class=\"small muted\">Prix d'exemple, à remplacer par les vrais prix fournisseurs. La photo de facture est simulée dans cette maquette.</p></div>";
 
-    h += '<div class="card"><p class="label">Maquette</p>';
+    h += '<div class="card"><p class="label">Mes données</p>';
+    if (viderTout) h += '<div class="confirm"><b>Retirer tous les plats, boissons, menus, préparations et ventes ?</b><span class="small">Tes ingrédients et tes réglages restent. Sauvegarde d\'abord si tu as saisi des fiches à garder.</span><div class="row"><button class="btn danger" data-act="vide-yes">Oui, partir de zéro</button><button class="btn" data-act="vide-no">Annuler</button></div></div>';
+    else h += '<button class="btn" data-act="vide">Commencer avec ma carte</button><p class="small muted">Retire les plats d\'exemple pour ne garder que les tiens.</p>';
     if (!confirmReset) h += '<button class="btn danger" data-act="reset">Revenir aux données d\'exemple</button>';
     else h += '<div class="confirm"><b>Effacer tes saisies et revenir à l\'exemple ?</b><div class="row"><button class="btn danger" data-act="reset-yes">Oui, effacer</button><button class="btn" data-act="reset-no">Garder mes saisies</button></div></div>';
     h += "</div>";
@@ -742,7 +905,7 @@
     if (id && parId(state.menus, id)) { openFormule(id); return; }
     document.getElementById("toast-root").innerHTML = "";
     var r = id ? parId(state.recettes, id) || prepa(id) : null;
-    draft = r ? JSON.parse(JSON.stringify(r)) : { id: "r" + Date.now(), nom: "", noms: {}, prix: 12, lignes: [], traces: [], tracesNote: "", variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, statut: "ok", _new: true };
+    draft = r ? JSON.parse(JSON.stringify(r)) : { id: "r" + Date.now(), nom: "", noms: {}, prix: 12, lignes: [], traces: [], tracesNote: "", variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, fam: "plat", statut: "ok", _new: true };
     draftConfirmDelete = false;
     renderSheet();
   }
@@ -785,6 +948,7 @@
     } else {
       h += '<div class="grid2"><div class="field"><label class="label" for="f-nom">' + (boisson(r) ? "Nom de la boisson" : "Nom du plat") + '</label><input id="f-nom" type="text" data-f="nom" value="' + esc(r.nom) + '" placeholder="Ex. ' + (boisson(r) ? "Rosé de Provence, 12 cl" : "Salade de chèvre chaud") + '"></div>' +
            '<div class="field"><label class="label" for="f-prix">Prix TTC (€)</label><input id="f-prix" type="number" min="0" step="0.5" inputmode="decimal" data-f="prix" value="' + r.prix + '"></div></div>';
+      if (!boisson(r)) h += '<div class="field"><label class="label" for="f-fam">Famille</label><select id="f-fam" data-f="fam">' + Object.keys(FAMILLES).map(function (k) { return '<option value="' + k + '"' + (k === (r.fam || "plat") ? " selected" : "") + ">" + FAMILLES[k] + "</option>"; }).join("") + "</select></div>";
       if (boisson(r)) h += '<div class="field"><label class="label" for="f-alcool">TVA</label><select id="f-alcool" data-f="alcool"><option value="0">Sans alcool : ' + nb(state.tvaR) + ' %</option><option value="1"' + (r.alcool ? " selected" : "") + ">Avec alcool : " + nb(state.tvaN) + " %</option></select></div>";
     }
 
@@ -956,7 +1120,7 @@
   // ---------- Événements ----------
   document.querySelector(".tabs").addEventListener("click", function (e) {
     var b = e.target.closest(".tab"); if (!b) return;
-    tab = b.dataset.tab; confirmReset = false; render(); window.scrollTo(0, 0);
+    tab = b.dataset.tab; confirmReset = false; viderTout = false; rang = null; render(); window.scrollTo(0, 0);
   });
   document.getElementById("resto").addEventListener("input", function (e) { state.resto = e.target.value; save(); majApercu(); });
   document.getElementById("resto").addEventListener("change", drawQR);
@@ -1003,13 +1167,24 @@
       pendingInvoice = null; touch(); render(); toast(n + " prix mis à jour");
     }
     if (act === "inv-cancel") { pendingInvoice = null; render(); }
+    if (act.indexOf("v-") === 0) clicVentes(act, b);
+    if (act === "vide") { viderTout = true; render(); }
+    if (act === "vide-no") { viderTout = false; render(); }
+    if (act === "vide-yes") { viderTout = false; state.recettes = []; state.menus = []; state.preparations = []; state.ventes = []; state.ordre = []; tab = "recettes"; sous = "plats"; touch(); render(); window.scrollTo(0, 0); toast("C'est à toi : crée ton premier plat"); }
     if (act === "reset") { confirmReset = true; render(); }
     if (act === "reset-no") { confirmReset = false; render(); }
-    if (act === "reset-yes") { state = SAMPLE(); completerEtat(); confirmReset = false; pendingInvoice = null; save(); render(); toast("Données d'exemple rétablies"); }
+    if (act === "reset-yes") { state = SAMPLE(); completerEtat(); ventesExemple(); confirmReset = false; pendingInvoice = null; save(); render(); toast("Données d'exemple rétablies"); }
   });
 
   document.getElementById("view").addEventListener("toggle", function (e) { if (e.target.id === "style-details") styleOuvert = e.target.open; if (e.target.id === "tva-details") tvaOuvert = e.target.open; }, true);
-  document.getElementById("view").addEventListener("input", function (e) { if (e.target.dataset.style) { setTheme(e.target.dataset.style, e.target.value); majApercu(); } if (e.target.id === "search") { query = e.target.value; filterList(); } });
+  document.getElementById("view").addEventListener("input", function (e) { if (e.target.dataset.style) { setTheme(e.target.dataset.style, e.target.value); majApercu(); }
+    if (e.target.dataset.vq) { vendre(e.target.dataset.vq, parseInt(e.target.value, 10)); document.getElementById("v-bilan").innerHTML = bilanService(); }
+    if (e.target.id === "v-ticket") { var vt = service(true); vt.ticket = Math.max(0, parseFloat(e.target.value) || 0); nettoyerService(vt); touch(); document.getElementById("v-bilan").innerHTML = bilanService(); }
+    if (e.target.id === "search") { query = e.target.value; filterList(); } });
+  document.getElementById("view").addEventListener("keydown", function (e) { // Entrée ou « Suivant » : ligne d'après
+    if (e.key !== "Enter" || !e.target.dataset.vq) return;
+    e.preventDefault(); var l = Array.prototype.slice.call(document.querySelectorAll("[data-vq]")), n = l[l.indexOf(e.target) + 1] || document.getElementById("v-ticket"); n.focus(); n.select();
+  });
   document.getElementById("view").addEventListener("change", function (e) {
     var el = e.target;
     if (el.dataset.act === "pick") {
@@ -1023,6 +1198,7 @@
       drawQR(); var tt = theme();
       AMBIANCES.forEach(function (x) { document.getElementById("amb-" + x.id).setAttribute("aria-pressed", String(x.id !== "defaut" && tt.fond === x.fond && tt.accent === x.accent && tt.police === x.police)); });
     }
+    if (el.id === "v-date" && /^\d{4}-\d\d-\d\d$/.test(el.value)) { quand.date = el.value; render(); }
     if (el.id === "restaurer" && el.files && el.files.length) {
       el.files[0].text().then(function (t) { aRestaurer = lireSauvegarde(t); render(); document.getElementById("sauvegarde").scrollIntoView({ block: "center" }); })
         .catch(function () { el.value = ""; toast("Ce fichier n'est pas une sauvegarde Carte Claire complète. Tes fiches n'ont pas changé."); });
@@ -1135,6 +1311,7 @@
     }
     if (fi || !draft) return;
     var el = e.target;
+    if (el.dataset.f === "fam") draft.fam = el.value;
     if (el.dataset.f === "alcool") { draft.alcool = el.value === "1"; if (!draft.alcool) delete draft.alcool; majFiche(); }
     if (el.dataset.f === "unite") { draft.unite = el.value; majFiche(); }
     if (el.id === "add-ing" && el.value) { if (el.value === "__new") openIng(null); else ajouterLigne(el.value); return; }
