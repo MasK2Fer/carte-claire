@@ -42,6 +42,22 @@
     it: { title: "Il nostro menu", choose: "Sono allergico o intollerante a:", ok: "Piatti che puoi scegliere", all: "Tutti i nostri piatti", none: "Nessun piatto è adatto alla tua selezione.", hidden: "Piatti non adatti", contains: "Contiene", traces: "Può contenere tracce di", onRequest: "Possibile su richiesta", free: "Nessun allergene da dichiarare", warn: "Segnala sempre la tua allergia al personale prima di ordinare.", privacy: "Le tue scelte restano sul tuo telefono: non viene salvato nulla." },
     es: { title: "Nuestra carta", choose: "Soy alérgico o intolerante a:", ok: "Platos que puede elegir", all: "Todos nuestros platos", none: "Ningún plato se ajusta a su selección.", hidden: "Platos no adecuados", contains: "Contiene", traces: "Puede contener trazas de", onRequest: "Posible a petición", free: "Sin alérgenos que declarar", warn: "Informe siempre al personal de su alergia antes de pedir.", privacy: "Sus elecciones se quedan en su teléfono: no se guarda nada." }
   };
+  // Étapes d'un menu et mots de la carte, dans les 5 langues
+  var ETAPES = {
+    amuse: { fr: "Amuse-bouche", en: "Appetiser", de: "Appetithappen", it: "Stuzzichino", es: "Aperitivo" },
+    entree: { fr: "Entrée", en: "Starter", de: "Vorspeise", it: "Antipasto", es: "Entrante" },
+    plat: { fr: "Plat", en: "Main course", de: "Hauptgericht", it: "Portata principale", es: "Plato principal" },
+    fromage: { fr: "Fromage", en: "Cheese", de: "Käse", it: "Formaggio", es: "Queso" },
+    dessert: { fr: "Dessert", en: "Dessert", de: "Nachspeise", it: "Dolce", es: "Postre" },
+    boisson: { fr: "Boisson", en: "Drink", de: "Getränk", it: "Bevanda", es: "Bebida" }
+  };
+  var MOTS = {
+    fr: { menus: "Nos menus", boissons: "Boissons", ou: "ou", non: "Ce menu ne convient pas à votre sélection." },
+    en: { menus: "Our set menus", boissons: "Drinks", ou: "or", non: "This menu is not suitable for your selection." },
+    de: { menus: "Unsere Menüs", boissons: "Getränke", ou: "oder", non: "Dieses Menü passt nicht zu Ihrer Auswahl." },
+    it: { menus: "I nostri menu", boissons: "Bevande", ou: "o", non: "Questo menu non è adatto alla tua selezione." },
+    es: { menus: "Nuestros menús", boissons: "Bebidas", ou: "o", non: "Este menú no se ajusta a su selección." }
+  };
   var LANGS = ["fr", "en", "de", "it", "es"];
 
   // Clé de la carte publiée : ne contient que ce que le client a le droit de voir
@@ -69,27 +85,47 @@
     });
     h += "</div>";
 
-    var okList = [], noList = [];
-    data.plats.forEach(function (d) {
-      var bloque = d.contient.filter(function (x) { return sel.indexOf(x) >= 0; });
-      var v = d.variante || { retire: [] }, rv = v.retire || [];
-      var sauvable = bloque.length > 0 && v.fr && bloque.every(function (x) { return rv.indexOf(x) >= 0; });
-      if (!bloque.length) okList.push({ d: d }); else if (sauvable) okList.push({ d: d, variante: true }); else noList.push({ d: d, bloque: bloque });
-    });
-    h += '<p class="menu-rule"><span>' + esc(sel.length ? u.ok : u.all) + (sel.length ? " · " + okList.length + "/" + data.plats.length : "") + "</span></p><div>";
-    if (!okList.length) h += '<p class="note bad">' + esc(u.none) + "</p>";
-    okList.forEach(function (o) {
-      var d = o.d, tSel = sel.length ? d.traces.filter(function (x) { return sel.indexOf(x) >= 0; }) : d.traces;
-      h += '<div class="dish"><div class="dish-line"><span class="dish-n">' + esc(nomPlat(d, lang)) + (d.contient.length ? ' <sup class="codes">' + codes(d.contient) + "</sup>" : "") + '</span><span class="lead" aria-hidden="true"></span><span class="num">' + eur(d.prix) + "</span></div>";
-      if (o.variante) {
-        h += '<p class="note ok">' + esc(u.onRequest) + sep + esc(d.variante[lang] || d.variante.fr) + "</p>";
-      } else if (!sel.length) {
-        h += '<p class="note muted">' + (d.contient.length ? esc(u.contains) + sep + esc(d.contient.map(function (x) { return aName(x, lang); }).join(", ")) : esc(u.free)) + "</p>";
-      }
-      if (tSel.length) h += '<p class="note warn">' + esc(u.traces) + sep + esc(tSel.map(function (x) { return aName(x, lang); }).join(", ")) + "</p>";
+    var mots = MOTS[lang] || MOTS.fr;
+    // Un plat face à la sélection : convient, possible sur demande, ou à éviter
+    function juger(d) {
+      var bloque = d.contient.filter(function (x) { return sel.indexOf(x) >= 0; }), v = d.variante || {}, rv = v.retire || [];
+      return { d: d, bloque: bloque, variante: bloque.length > 0 && !!v.fr && bloque.every(function (x) { return rv.indexOf(x) >= 0; }), tr: d.traces.filter(function (x) { return !sel.length || sel.indexOf(x) >= 0; }) };
+    }
+    function va(o) { return !o.bloque.length || o.variante; }
+    function noms(l) { return esc(l.map(function (x) { return aName(x, lang); }).join(", ")); }
+    function ligne(o) {
+      var d = o.d, t = '<div class="dish"><div class="dish-line"><span class="dish-n">' + esc(nomPlat(d, lang)) + (d.contient.length ? ' <sup class="codes">' + codes(d.contient) + "</sup>" : "") + '</span><span class="lead" aria-hidden="true"></span><span class="num">' + eur(d.prix) + "</span></div>";
+      if (o.variante) t += '<p class="note ok">' + esc(u.onRequest) + sep + esc(d.variante[lang] || d.variante.fr) + "</p>";
+      else if (!sel.length) t += '<p class="note muted">' + (d.contient.length ? esc(u.contains) + sep + noms(d.contient) : esc(u.free)) + "</p>";
+      if (o.tr.length) t += '<p class="note warn">' + esc(u.traces) + sep + noms(o.tr) + "</p>";
+      return t + "</div>";
+    }
+    var tous = data.plats.map(juger), noList = tous.filter(function (o) { return !va(o); });
+    var section = function (cat) { return tous.filter(function (o) { return (o.d.cat === "boisson") === cat; }); };
+    var plats = section(false), verres = section(true), okList = plats.filter(va), okVerres = verres.filter(va);
+    if ((data.menus || []).length) {
+      h += '<p class="menu-rule"><span>' + esc(mots.menus) + "</span></p><div>";
+      data.menus.forEach(function (m) {
+        var etapes = m.etapes.map(function (e) { return { type: e.type, l: e.plats.map(function (i) { return tous[i]; }).filter(Boolean) }; });
+        var ok = etapes.every(function (e) { return e.l.some(va); });
+        h += '<div class="dish' + (ok ? "" : " off") + '"><div class="dish-line"><span class="dish-n">' + esc(nomPlat(m, lang)) + '</span><span class="lead" aria-hidden="true"></span><span class="num">' + eur(m.prix) + "</span></div>";
+        if (!ok) { h += '<p class="note bad">' + esc(mots.non) + "</p></div>"; return; }
+        etapes.forEach(function (e) {
+          h += '<p class="menu-etape"><b>' + esc((ETAPES[e.type] || ETAPES.plat)[lang]) + "</b> " + e.l.filter(va).map(function (o) {
+            var notes = [];
+            if (o.variante) notes.push('<span class="note ok">' + esc(u.onRequest) + sep + esc(o.d.variante[lang] || o.d.variante.fr) + "</span>");
+            if (o.tr.length) notes.push('<span class="note warn">' + esc(u.traces) + sep + noms(o.tr) + "</span>");
+            return esc(nomPlat(o.d, lang)) + (o.d.contient.length ? ' <sup class="codes">' + codes(o.d.contient) + "</sup>" : "") + (notes.length ? " (" + notes.join(" ; ") + ")" : "");
+          }).join(" <i>" + esc(mots.ou) + "</i> ") + "</p>";
+        });
+        h += "</div>";
+      });
       h += "</div>";
-    });
-    h += "</div>";
+    }
+    h += '<p class="menu-rule"><span>' + esc(sel.length ? u.ok : u.all) + (sel.length ? " · " + okList.length + "/" + plats.length : "") + "</span></p><div>";
+    if (!okList.length) h += '<p class="note bad">' + esc(u.none) + "</p>";
+    h += okList.map(ligne).join("") + "</div>";
+    if (okVerres.length) h += '<p class="menu-rule"><span>' + esc(mots.boissons) + (sel.length ? " · " + okVerres.length + "/" + verres.length : "") + "</span></p><div>" + okVerres.map(ligne).join("") + "</div>";
     if (noList.length) {
       h += "<details><summary>" + esc(u.hidden) + " (" + noList.length + ")</summary><div>";
       noList.forEach(function (o) {
@@ -181,5 +217,5 @@
   // Carte d'exemple : plats, prix de vente et allergènes seulement
   var EXEMPLE = {"resto":"Le Bistrot d'exemple","lang":"fr","plats":[{"nom":"Velouté de champignons","noms":{"en":"Mushroom velouté","de":"Champignon-Cremesuppe","it":"Vellutata di funghi","es":"Crema de champiñones"},"prix":9,"contient":["lait","celeri"],"traces":[],"variante":{"fr":"Sans crème ni beurre, cuit à l'huile d'olive","en":"Without cream or butter, cooked in olive oil","de":"Ohne Sahne und Butter, mit Olivenöl gekocht","it":"Senza panna né burro, cotto con olio d'oliva","es":"Sin nata ni mantequilla, cocinado con aceite de oliva","retire":["lait"]}},{"nom":"Moules marinières, frites","noms":{"en":"Mussels marinière with fries","de":"Miesmuscheln Marinière mit Pommes","it":"Cozze alla marinara con patatine","es":"Mejillones a la marinera con patatas fritas"},"prix":17,"contient":["lait","sulfites","mollusques"],"traces":["gluten","poissons"],"variante":{"fr":"","en":"","de":"","it":"","es":"","retire":[]}},{"nom":"Saumon, beurre blanc, légumes de saison","noms":{"en":"Salmon, beurre blanc, seasonal vegetables","de":"Lachs, Beurre blanc, Saisongemüse","it":"Salmone, beurre blanc, verdure di stagione","es":"Salmón, beurre blanc, verduras de temporada"},"prix":22,"contient":["poissons","lait","sulfites"],"traces":[],"variante":{"fr":"Sans beurre blanc, avec un filet d'huile d'olive","en":"Without beurre blanc, with a drizzle of olive oil","de":"Ohne Beurre blanc, mit etwas Olivenöl","it":"Senza beurre blanc, con un filo d'olio d'oliva","es":"Sin beurre blanc, con un chorrito de aceite de oliva","retire":["lait","sulfites"]}},{"nom":"Tagliatelles au pesto maison","noms":{"en":"Tagliatelle with homemade pesto","de":"Tagliatelle mit hausgemachtem Pesto","it":"Tagliatelle al pesto della casa","es":"Tagliatelle al pesto casero"},"prix":15,"contient":["gluten","lait","fruits_coque"],"traces":[],"variante":{"fr":"Pesto sans noisettes","en":"Pesto without hazelnuts","de":"Pesto ohne Haselnüsse","it":"Pesto senza nocciole","es":"Pesto sin avellanas","retire":["fruits_coque"]}},{"nom":"Moelleux au chocolat","noms":{"en":"Chocolate fondant","de":"Schokoladen-Fondant","it":"Tortino al cioccolato","es":"Coulant de chocolate"},"prix":8,"contient":["gluten","oeufs","soja","lait"],"traces":["fruits_coque"],"variante":{"fr":"","en":"","de":"","it":"","es":"","retire":[]}}]};
 
-  window.CC = { POLICES: POLICES, nettoyer: nettoyer, couleurs: couleurs, contraste: contraste, habiller: habiller, lienStyle: lienStyle, lireLien: lireLien, ico: ico, completer: completer, EXEMPLE: EXEMPLE, ALLERGENES: ALLERGENES, A: A, UI: UI, LANGS: LANGS, esc: esc, eur: eur, aName: aName, carteHTML: carteHTML, lireCarte: lireCarte, ecrireCarte: ecrireCarte };
+  window.CC = { ETAPES: ETAPES, POLICES: POLICES, nettoyer: nettoyer, couleurs: couleurs, contraste: contraste, habiller: habiller, lienStyle: lienStyle, lireLien: lireLien, ico: ico, completer: completer, EXEMPLE: EXEMPLE, ALLERGENES: ALLERGENES, A: A, UI: UI, LANGS: LANGS, esc: esc, eur: eur, aName: aName, carteHTML: carteHTML, lireCarte: lireCarte, ecrireCarte: ecrireCarte };
 })();

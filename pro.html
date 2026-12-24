@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#C8CED5">
 <meta name="description" content="Espace restaurateur de la maquette Carte Claire : recettes, tableau des allergènes, carte client et marges.">
 <title>Carte Claire · Restaurateur</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body class="locked app pro">
 <div class="gate" id="gate">
@@ -29,6 +29,11 @@
     </div>
   </header>
   <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur et mettent à jour la carte client sur ce même téléphone.</p>
+  <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
+    <li><b>24 décembre 2026</b> : menus et formules, boissons avec la TVA de l’alcool, taux de TVA réglables.</li>
+    <li><b>24 décembre 2026</b> : tes propres ingrédients, les pertes, les préparations maison et la sauvegarde dans un fichier.</li>
+    <li><b>24 décembre 2026</b> : carte client aux couleurs du restaurant.</li>
+  </ul></details>
   <main id="view" class="wrap" aria-live="polite"></main>
 </div>
 
@@ -44,7 +49,7 @@
 <div id="toast-root"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="commun.js?v=5"></script>
+<script src="commun.js?v=6"></script>
 <script>
 (function () {
   "use strict";
@@ -91,6 +96,8 @@
     ING("soja_sauce", "Sauce soja", "L", 6.00, ["soja", "gluten"]),
     ING("sesame", "Graines de sésame", "kg", 9.00, ["sesame"]),
     ING("vin_blanc", "Vin blanc de cuisine", "L", 4.00, ["sulfites"]),
+    ING("vin_rouge", "Vin rouge au verre", "L", 8.00, ["sulfites"]),
+    ING("eau_petillante", "Eau pétillante, bouteille 50 cl", "pièce", 0.60, []),
     ING("vinaigre", "Vinaigre de vin", "L", 2.50, ["sulfites"]),
     ING("miel", "Miel", "kg", 12.00, []),
     ING("sucre", "Sucre", "kg", 1.10, []),
@@ -132,6 +139,14 @@
           lignes: [L("chocolat", 0.06), L("beurre", 0.04), L("oeuf", 1.5), L("sucre", 0.04), L("farine", 0.015)],
           traces: ["fruits_coque"], tracesNote: "Préparé à côté des desserts aux noisettes",
           variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, statut: "ok" }
+        ,{ id: "r6", cat: "boisson", alcool: true, nom: "Verre de vin rouge, 12 cl", noms: { en: "Glass of red wine, 12 cl", de: "Glas Rotwein, 12 cl", it: "Calice di vino rosso, 12 cl", es: "Copa de vino tinto, 12 cl" }, prix: 6,
+          lignes: [L("vin_rouge", 0.12)], traces: [], tracesNote: "", variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, statut: "ok" },
+        { id: "r7", cat: "boisson", nom: "Eau pétillante, 50 cl", noms: { en: "Sparkling water, 50 cl", de: "Mineralwasser mit Kohlensäure, 50 cl", it: "Acqua frizzante, 50 cl", es: "Agua con gas, 50 cl" }, prix: 4,
+          lignes: [L("eau_petillante", 1)], traces: [], tracesNote: "", variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, statut: "ok" }
+      ],
+      menus: [
+        { id: "m_marche", nom: "Menu du marché", noms: { en: "Market menu", de: "Marktmenü", it: "Menu del mercato", es: "Menú del mercado" }, prix: 32,
+          etapes: [{ type: "entree", choix: ["r1"] }, { type: "plat", choix: ["r3", "r4"] }, { type: "dessert", choix: ["r5"] }, { type: "boisson", choix: ["r6", "r7"] }] }
       ],
       // Sauces, fonds, pâtes… : une fiche à part, utilisée comme un ingrédient
       preparations: [
@@ -148,7 +163,14 @@
   var state;
   try { state = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { state = null; }
   if (!state || !state.recettes) state = SAMPLE();
-  if (!state.preparations) state.preparations = []; // saisies faites avant l'ajout des préparations
+  function completerEtat() { // saisies faites avant l'ajout des préparations, des menus et des taux de TVA
+    if (!state.preparations) state.preparations = [];
+    if (!state.menus) state.menus = [];
+    if (!state.cibleB) state.cibleB = 25;
+    if (state.tvaR == null) state.tvaR = 10;
+    if (state.tvaN == null) state.tvaN = 20;
+  }
+  completerEtat();
   CC.completer(state.recettes);
   var tab = "recettes";
   try { var t0 = (location.hash || "").replace("#", ""); if (["recettes", "allergenes", "carte", "marges"].indexOf(t0) >= 0) tab = t0; } catch (e) {}
@@ -194,9 +216,33 @@
     return order(uniq(all).filter(function (x) { return c.indexOf(x) < 0; }));
   }
   function cout(r) { return r.lignes.reduce(function (s, l) { var g = ing(l.ing); return s + (g ? g.prix * achat(l, g) : 0); }, 0); }
-  function ht(ttc) { return ttc / 1.10; } // TVA 10 % sur place
-  function ratio(r) { return r.prix > 0 ? cout(r) / ht(r.prix) : 0; }
-  function conseille(r) { var c = cout(r); var p = c / (state.cible / 100) * 1.10; return Math.ceil(p * 2) / 2; }
+  // TVA : taux de la restauration sur place, ou taux normal pour l'alcool. Réglables dans Marges.
+  function taux(r) { return (r.alcool ? state.tvaN : state.tvaR) / 100; }
+  function ht(r) { return r.prix / (1 + taux(r)); }
+  function boisson(r) { return r.cat === "boisson"; }
+  function cible(r) { return (boisson(r) ? state.cibleB : state.cible) / 100; }
+  function ratio(r) { return r.prix > 0 ? cout(r) / ht(r) : 0; }
+  function conseille(r) { return Math.ceil(Math.round(cout(r) / cible(r) * (1 + taux(r)) * 2000) / 1000) / 2; }
+  // Menu : coût selon les choix du client. Prix HT ventilé au prorata des prix HT à la carte (BOI-TVA-LIQ-30-20-10-20, § 80).
+  function choixDe(e) { return e.choix.map(function (id) { return parId(state.recettes, id); }).filter(Boolean); }
+  function calcMenu(m) {
+    var t = { min: 0, max: 0, moy: 0, carte: 0, carteHT: 0 }, chers = [];
+    m.etapes.forEach(function (e) {
+      var l = choixDe(e); if (!l.length) return;
+      var c = l.map(cout), n = l.length, plus = l[c.indexOf(Math.max.apply(null, c))];
+      t.min += Math.min.apply(null, c); t.max += Math.max.apply(null, c);
+      t.moy += c.reduce(function (x, y) { return x + y; }, 0) / n;
+      t.carte += l.reduce(function (x, y) { return x + y.prix; }, 0) / n;
+      t.carteHT += l.reduce(function (x, y) { return x + ht(y); }, 0) / n;
+      if (n > 1) chers.push(plus.nom);
+    });
+    t.ht = m.prix * (t.carte > 0 ? t.carteHT / t.carte : 1 / (1 + state.tvaR / 100));
+    t.r = t.ht > 0 ? t.moy / t.ht : 0; t.rMin = t.ht > 0 ? t.min / t.ht : 0; t.rMax = t.ht > 0 ? t.max / t.ht : 0;
+    t.gain = t.ht - t.moy; t.chers = chers;
+    t.conseille = t.ht > 0 ? Math.ceil(Math.round(t.moy / (state.cible / 100) * (m.prix / t.ht) * 2000) / 1000) / 2 : 0;
+    return t;
+  }
+  function menusAvec(id) { return state.menus.filter(function (m) { return m.etapes.some(function (e) { return e.choix.indexOf(id) >= 0; }); }).map(function (m) { return m.nom; }); }
   function nomPlat(r, lang) { return (lang !== "fr" && r.noms && r.noms[lang]) ? r.noms[lang] : r.nom; }
   function aName(c, lang) { return A[c][lang] || A[c].fr; }
   function toast(msg) {
@@ -247,8 +293,8 @@
   function filterList() {
     var q = plain(query).trim(), n = 0;
     Array.prototype.forEach.call(document.querySelectorAll(".rc"), function (el) {
-      var r = parId(state.recettes, el.dataset.id) || prepa(el.dataset.id) || brut(el.dataset.id); if (!r) return;
-      var txt = plain(r.nom + " " + (r.lignes || []).map(function (l) { var g = ing(l.ing); return g ? g.nom : ""; }).join(" "));
+      var r = parId(state.recettes, el.dataset.id) || prepa(el.dataset.id) || brut(el.dataset.id) || parId(state.menus, el.dataset.id); if (!r) return;
+      var txt = plain(r.nom + " " + (r.etapes || []).map(function (e) { return choixDe(e).map(function (x) { return x.nom; }).join(" "); }).join(" ") + " " + (r.lignes || []).map(function (l) { var g = ing(l.ing); return g ? g.nom : ""; }).join(" "));
       var ok = txt.indexOf(q) >= 0; el.hidden = !ok; if (ok) n++;
     });
     var none = document.getElementById("no-match"); if (none) none.hidden = n > 0 || !q;
@@ -279,6 +325,12 @@
     m.firstChild.focus({ preventScroll: true });
   }
   function removeRecipe(id) {
+    if (parId(state.menus, id)) {
+      state.menus = state.menus.filter(function (x) { return x.id !== id; });
+      touch(); closeEditor(); render(); toast("Menu supprimé"); return;
+    }
+    var dansMenus = menusAvec(id);
+    if (dansMenus.length) { closeMenu(); draftConfirmDelete = false; if (draft) renderSheet(); toast("Impossible : dans le menu " + dansMenus.join(", ")); return; }
     if (prepa(id)) {
       var u = usages(id);
       if (u.length) { closeMenu(); draftConfirmDelete = false; if (draft) renderSheet(); toast("Impossible : utilisée dans " + u.join(", ")); return; }
@@ -286,7 +338,7 @@
       touch(); closeEditor(); render(); toast("Préparation supprimée"); return;
     }
     state.recettes = state.recettes.filter(function (x) { return x.id !== id; });
-    touch(); closeEditor(); render(); toast("Recette supprimée");
+    touch(); closeEditor(); render(); toast("Fiche supprimée");
   }
   // Maintenir pour supprimer. Deux appuis courts, ou un lecteur d'écran, passent par la confirmation classique.
   var held = null, shortPress = 0, swallow = false;
@@ -307,7 +359,7 @@
     b.classList.add("hint"); setTimeout(function () { b.classList.remove("hint"); }, 1400);
   }
   function askDelete(id) {
-    if (!draft) { closeMenu(); openEditor(id); }
+    if (!draft && !fm) { closeMenu(); openEditor(id); }
     draftConfirmDelete = true; renderSheet();
     var y = document.querySelector('[data-act="del-no"]'); if (y) { y.focus(); y.scrollIntoView({ block: "nearest" }); }
   }
@@ -337,7 +389,7 @@
       e.preventDefault(); var all = m.querySelectorAll("button"), i = Array.prototype.indexOf.call(all, document.activeElement);
       all[(i + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length].focus();
     }
-    if (e.key === "Escape" && !draft && !fi) { if (document.querySelector(".menu:not(.out)")) closeMenu(true); else if (searchOpen) setSearch(false); }
+    if (e.key === "Escape" && !draft && !fi && !fm) { if (document.querySelector(".menu:not(.out)")) closeMenu(true); else if (searchOpen) setSearch(false); }
   });
   document.addEventListener("keyup", function (e) { if (held && held.key && (e.key === "Enter" || e.key === " ")) holdEnd(true); });
 
@@ -362,7 +414,7 @@
   }
 
   var sous = "plats"; // plats, prepas ou ingredients
-  var SOUS = { plats: "Plats", prepas: "Préparations", ingredients: "Ingrédients" };
+  var SOUS = { plats: "Plats", boissons: "Boissons", menus: "Menus", prepas: "Préparations", ingredients: "Ingrédients" };
   function vSearch(quoi) {
     return '<div class="search' + (searchOpen ? " open" : "") + '" role="search"><button data-act="search" aria-label="Chercher" aria-expanded="' + searchOpen + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>' +
       '<input id="search" type="text" autocomplete="off" enterkeyhint="search" placeholder="' + quoi + '" aria-label="Chercher : ' + quoi + '" value="' + esc(query) + '"><button class="search-x" data-act="search-close" aria-label="Fermer la recherche">×</button></div>';
@@ -374,25 +426,53 @@
     var h = '<div class="seg" role="group" aria-label="Type de fiche">';
     Object.keys(SOUS).forEach(function (k) { h += '<button id="seg-' + k + '" data-act="sous" data-k="' + k + '" aria-pressed="' + (k === sous) + '">' + SOUS[k] + "</button>"; });
     h += "</div>" + rappelSauvegarde();
-    return h + (sous === "plats" ? vPlats() : sous === "prepas" ? vPrepas() : vIngredients());
+    return h + (sous === "plats" ? vPlats() : sous === "boissons" ? vBoissons() : sous === "menus" ? vMenus() : sous === "prepas" ? vPrepas() : vIngredients());
   }
+  function vFiches(liste, mot) {
+    var h = "";
+    liste.forEach(function (r, idx) {
+      var rr = ratio(r), over = rr > cible(r);
+      h += '<div class="rc" data-id="' + esc(r.id) + '"><button class="card recipe" data-act="edit" data-id="' + esc(r.id) + '">' +
+        '<div class="recipe-head"><h3>' + esc(r.nom) + '</h3><span class="price">' + eur(r.prix) + "</span></div>" +
+        '<div class="chips">' + (r.statut === "a_verifier" ? '<span class="chip check">À vérifier</span>' : "") + chipsFor(r) + "</div>" +
+        '<div class="meta">' + (mot ? '<span class="num">' + mot + " " + String(idx + 1).padStart(2, "0") + "</span>" : "<span>TVA " + nb(taux(r) * 100) + " %</span>") + '<span>Coût ' + (mot ? "portion " : "") + '<span class="num">' + eur(cout(r)) + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + pct(rr) + "</span></div></button>" +
+        moreBtn(r.nom) + (arriveId === r.id ? skeleton() : "") + "</div>";
+    });
+    return h;
+  }
+  function combien(n, mot) { return '<span class="muted small">' + n + " " + mot + (n > 1 ? "s" : "") + "</span>"; }
   function vPlats() {
-    var h = '<div class="list-head"><h2>Fiches recettes</h2><span class="muted small">' + state.recettes.length + " plats</span>" + vSearch("Un plat ou un ingrédient") + "</div>";
+    var l = state.recettes.filter(function (r) { return !boisson(r); });
+    var h = '<div class="list-head"><h2>Fiches recettes</h2>' + combien(l.length, "plat") + vSearch("Un plat ou un ingrédient") + "</div>";
     h += '<div class="row"><button class="btn primary" data-act="new">+ Nouvelle recette</button>' +
          photoButton("carte", "import-photo", "Importer une photo de la carte") + "</div>";
     h += '<p class="small muted">L\'import photo est simulé dans cette maquette : il ajoute une recette pré-remplie à vérifier. La vraie version lira la carte.</p>';
     h += '<p id="no-match" class="muted" hidden>Aucune recette ne correspond à cette recherche.</p>';
-    h += '<div class="list">';
-    if (loading && loading.kind === "carte") h += skeleton();
-    state.recettes.forEach(function (r, idx) {
-      var rr = ratio(r), over = rr > state.cible / 100;
-      h += '<div class="rc" data-id="' + esc(r.id) + '"><button class="card recipe" data-act="edit" data-id="' + esc(r.id) + '">' +
-        '<div class="recipe-head"><h3>' + esc(r.nom) + '</h3><span class="price">' + eur(r.prix) + "</span></div>" +
-        '<div class="chips">' + (r.statut === "a_verifier" ? '<span class="chip check">À vérifier</span>' : "") + chipsFor(r) + "</div>" +
-        '<div class="meta"><span class="num">Fiche ' + String(idx + 1).padStart(2, "0") + '</span><span>Coût portion <span class="num">' + eur(cout(r)) + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + pct(rr) + "</span></div></button>" +
-        moreBtn(r.nom) + (arriveId === r.id ? skeleton() : "") + "</div>";
-    });
+    h += '<div class="list">' + (loading && loading.kind === "carte" ? skeleton() : "") + vFiches(l, "Fiche");
     return h + "</div>" + vSauvegarde();
+  }
+  function vBoissons() {
+    var l = state.recettes.filter(boisson);
+    var h = '<div class="list-head"><h2>Boissons</h2>' + combien(l.length, "fiche") + vSearch("Une boisson") + "</div>";
+    h += '<div class="row"><button class="btn primary" data-act="new-boisson">+ Nouvelle boisson</button></div>';
+    h += '<p class="small muted">Vins au verre, cocktails, softs, cafés. L\'alcool est compté avec sa propre TVA (' + nb(state.tvaN) + " %).</p>";
+    h += '<p id="no-match" class="muted" hidden>Aucune boisson ne correspond à cette recherche.</p>';
+    return h + (l.length ? '<div class="list">' + vFiches(l, "") + "</div>" : '<div class="card"><p>Pas encore de boisson. Commence par ton vin au verre le plus vendu.</p></div>');
+  }
+  function vMenus() {
+    var h = '<div class="list-head"><h2>Menus</h2>' + combien(state.menus.length, "menu") + vSearch("Un menu ou un plat") + "</div>";
+    h += '<div class="row"><button class="btn primary" data-act="new-menu">+ Nouveau menu</button></div>';
+    h += '<p class="small muted">Formule du midi, menu à choix, accord mets et vin : tu composes avec tes plats et tes boissons, le coût suit.</p>';
+    h += '<p id="no-match" class="muted" hidden>Aucun menu ne correspond à cette recherche.</p>';
+    if (!state.menus.length) return h + '<div class="card"><p>Pas encore de menu. Crée d\'abord tes plats, puis assemble-les ici.</p></div>';
+    h += '<div class="list">';
+    state.menus.forEach(function (m) {
+      var t = calcMenu(m);
+      h += '<div class="rc" data-id="' + esc(m.id) + '"><button class="card recipe" data-act="edit" data-id="' + esc(m.id) + '"><div class="recipe-head"><h3>' + esc(m.nom) + '</h3><span class="price">' + eur(m.prix) + '</span></div><div class="menu-etapes">';
+      m.etapes.forEach(function (e) { h += "<span><b>" + esc(CC.ETAPES[e.type].fr) + "</b> " + esc(choixDe(e).map(function (x) { return x.nom; }).join(" ou ")) + "</span>"; });
+      h += '</div><div class="meta"><span>Coût moyen <span class="num">' + eur(t.moy) + '</span></span><span class="pill ' + (t.r > state.cible / 100 ? "bad" : "ok") + '">' + pct(t.r) + "</span></div></button>" + moreBtn(m.nom) + "</div>";
+    });
+    return h + "</div>";
   }
   function vPrepas() {
     var h = '<div class="list-head"><h2>Préparations</h2><span class="muted small">' + state.preparations.length + (state.preparations.length > 1 ? " fiches" : " fiche") + "</span>" + vSearch("Une préparation") + "</div>";
@@ -432,7 +512,7 @@
   function vSauvegarde() {
     var h = '<div class="card" id="sauvegarde"><p class="label">Sauvegarde</p>';
     if (aRestaurer) {
-      h += '<div class="confirm"><b>Remplacer tes fiches par celles du fichier ?</b><span class="small">' + esc(aRestaurer.resto) + " : " + aRestaurer.recettes.length + " plats, " + aRestaurer.preparations.length + " préparations, " + aRestaurer.ingredients.length + ' ingrédients. Ce qui est à l\'écran sera perdu.</span><div class="row"><button class="btn danger" data-act="rest-yes">Oui, remplacer</button><button class="btn" data-act="rest-no">Annuler</button></div></div></div>';
+      h += '<div class="confirm"><b>Remplacer tes fiches par celles du fichier ?</b><span class="small">' + esc(aRestaurer.resto) + " : " + aRestaurer.recettes.length + " plats et boissons, " + aRestaurer.menus.length + " menus, " + aRestaurer.preparations.length + " préparations, " + aRestaurer.ingredients.length + ' ingrédients. Ce qui est à l\'écran sera perdu.</span><div class="row"><button class="btn danger" data-act="rest-yes">Oui, remplacer</button><button class="btn" data-act="rest-no">Annuler</button></div></div></div>';
       return h;
     }
     h += '<p class="small muted">Tes fiches ne sont que dans ce navigateur. Sur iPhone, Safari peut les effacer après 7 jours sans visite : garde un fichier dans Fichiers ou envoie-le-toi par mail.</p>';
@@ -473,15 +553,18 @@
       return { id: T(r.id, 40), nom: T(r.nom), lignes: (Array.isArray(r.lignes) ? r.lignes : []).map(function (l) { var x = { ing: T(l.ing, 40), q: N(l.q) }; if (l.p != null) x.p = N(l.p, 95); return x; }),
         traces: AL(r.traces), tracesNote: T(r.tracesNote), variante: v, statut: r.statut === "a_verifier" ? "a_verifier" : "ok" };
     };
-    var n = { resto: T(d.resto, 80), cible: N(d.cible, 80) || 25, lang: CC.LANGS.indexOf(d.lang) >= 0 ? d.lang : "fr", theme: CC.nettoyer(d.theme),
+    var n = { resto: T(d.resto, 80), cible: N(d.cible, 80) || 25, cibleB: N(d.cibleB, 80) || 25, tvaR: d.tvaR == null ? 10 : N(d.tvaR, 50), tvaN: d.tvaN == null ? 20 : N(d.tvaN, 50), lang: CC.LANGS.indexOf(d.lang) >= 0 ? d.lang : "fr", theme: CC.nettoyer(d.theme),
       ingredients: d.ingredients.map(function (g) { var x = { id: T(g.id, 40), nom: T(g.nom), unite: U(g.unite), prix: N(g.prix), al: AL(g.al), perte: N(g.perte, 95) }; if (g.src) x.src = T(g.src, 60); return x; }),
-      recettes: d.recettes.map(function (r) { var x = fiche(r); x.prix = N(r.prix); x.noms = LG(r.noms); return x; }),
+      recettes: d.recettes.map(function (r) { var x = fiche(r); x.prix = N(r.prix); x.noms = LG(r.noms); if (r.cat === "boisson") x.cat = "boisson"; if (r.alcool === true) x.alcool = true; return x; }),
+      menus: (Array.isArray(d.menus) ? d.menus : []).map(function (m) { return { id: T(m.id, 40), nom: T(m.nom), noms: LG(m.noms), prix: N(m.prix),
+        etapes: (Array.isArray(m.etapes) ? m.etapes : []).map(function (e) { return { type: CC.ETAPES.hasOwnProperty(e.type) ? e.type : "plat", choix: (Array.isArray(e.choix) ? e.choix : []).map(function (x) { return T(x, 40); }) }; }) }; }),
       preparations: (Array.isArray(d.preparations) ? d.preparations : []).map(function (r) { var x = fiche(r); x.prep = true; x.rendement = N(r.rendement) || 1; x.unite = U(r.unite); return x; }),
       maj: /^\d{4}-\d\d-\d\d$/.test(d.maj) ? d.maj : new Date().toISOString().slice(0, 10) };
     // Un ingrédient introuvable ferait disparaître un allergène sans prévenir : on refuse le fichier
     var ids = n.ingredients.concat(n.preparations).map(function (x) { return x.id; });
     if (uniq(ids).length !== ids.length) throw new Error("doublon");
     n.recettes.concat(n.preparations).forEach(function (r) { r.lignes.forEach(function (l) { if (ids.indexOf(l.ing) < 0) throw new Error("incomplet"); }); });
+    n.menus.forEach(function (m) { m.etapes.forEach(function (e) { e.choix.forEach(function (id) { if (!parId(n.recettes, id)) throw new Error("incomplet"); }); }); });
     return n;
   }
 
@@ -518,8 +601,12 @@
       lang: state.lang || "fr",
       maj: state.maj,
       plats: state.recettes.map(function (r) {
-        return { nom: r.nom, noms: r.noms || {}, prix: r.prix, contient: contient(r), traces: traces(r),
+        return { nom: r.nom, noms: r.noms || {}, cat: boisson(r) ? "boisson" : "plat", prix: r.prix, contient: contient(r), traces: traces(r),
           variante: { fr: r.variante.fr || "", en: r.variante.en || "", de: r.variante.de || "", it: r.variante.it || "", es: r.variante.es || "", retire: (r.variante.retire || []).slice() } };
+      }),
+      menus: state.menus.map(function (m) { // numéros des plats dans la liste ci-dessus
+        return { nom: m.nom, noms: m.noms || {}, prix: m.prix, etapes: m.etapes.map(function (e) {
+          return { type: e.type, plats: e.choix.map(function (id) { return state.recettes.findIndex(function (r) { return r.id === id; }); }).filter(function (i) { return i >= 0; }) }; }) };
       })
     };
   }
@@ -594,27 +681,34 @@
     img.src = url;
   }
 
+  var tvaOuvert = false;
   function vMarges() {
-    var cible = state.cible / 100;
-    var rs = state.recettes.slice().sort(function (a, b) { return ratio(b) - ratio(a); });
-    var over = rs.filter(function (r) { return ratio(r) > cible; });
-    var moy = rs.length ? rs.reduce(function (s, r) { return s + ratio(r); }, 0) / rs.length : 0;
+    var tri = function (a, b) { return ratio(b) / cible(b) - ratio(a) / cible(a); };
+    var plats = state.recettes.filter(function (r) { return !boisson(r); }).sort(tri), verres = state.recettes.filter(boisson).sort(tri), rs = plats.concat(verres);
+    var menus = state.menus.map(function (m) { return { m: m, t: calcMenu(m) }; }), over = rs.filter(function (r) { return ratio(r) > cible(r); }), overM = menus.filter(function (x) { return x.t.r > state.cible / 100; });
+    var moy = plats.length ? plats.reduce(function (s, r) { return s + ratio(r); }, 0) / plats.length : 0, n = over.length + overM.length;
+    var champ = function (id, label, v) { return '<div class="field"><label class="label" for="' + id + '">' + label + '</label><input id="' + id + '" class="num" type="number" inputmode="decimal" min="0" max="80" step="any" value="' + v + '"></div>'; };
     var h = '<h2>Coût matière et marges</h2>';
-    h += '<div class="row"><label for="cible" class="small">Coût matière visé</label><input id="cible" class="target-input num" type="number" min="5" max="80" step="1" value="' + state.cible + '"><span class="small muted">% du prix hors taxes (TVA sur place 10 %)</span></div>';
-    h += '<p class="summary-line">' + rs.length + " plats · coût matière moyen <b>" + pct(moy) + "</b> · " + (over.length ? '<b style="color:var(--danger)">' + over.length + "</b> au-dessus de " + state.cible + " %" : "tous sous " + state.cible + " %") + "</p>";
-    if (over.length) {
-      h += '<div class="alert" role="alert"><b>' + over.length + (over.length > 1 ? " plats dépassent" : " plat dépasse") + " le coût matière visé</b>";
-      over.forEach(function (r) { h += '<span class="small">' + esc(r.nom) + " : " + pct(ratio(r)) + ". Prix minimum conseillé : <span class=\"num\">" + eur(conseille(r)) + "</span> au lieu de " + eur(r.prix) + ".</span>"; });
+    h += '<div class="grid2 serre">' + champ("cible", "Visé, plats et menus (%)", state.cible) + champ("cibleB", "Visé, boissons (%)", state.cibleB) + "</div>";
+    h += '<details id="tva-details"' + (tvaOuvert ? " open" : "") + '><summary>TVA : ' + nb(state.tvaR) + " % sur place, " + nb(state.tvaN) + ' % sur l\'alcool</summary><div class="grid2 serre">' + champ("tvaR", "Plats et softs (%)", state.tvaR) + champ("tvaN", "Alcool (%)", state.tvaN) + '</div><p class="small muted">Taux de la consommation sur place au 24/12/2026. S\'ils changent, modifie-les ici : tout se recalcule. À confirmer avec ton comptable.</p></details>';
+    h += '<p class="summary-line">' + plats.length + " plats · coût matière moyen <b>" + pct(moy) + "</b></p>";
+    if (n) {
+      var ligne = function (nom, x, mini, prix) { return '<span class="small">' + esc(nom) + " : " + pct(x) + ". Prix minimum conseillé : <span class=\"num\">" + eur(mini) + "</span> au lieu de " + eur(prix) + ".</span>"; };
+      h += '<div class="alert" role="alert"><b>' + n + (n > 1 ? " fiches dépassent" : " fiche dépasse") + " le coût matière visé</b>";
+      over.forEach(function (r) { h += ligne(r.nom, ratio(r), conseille(r), r.prix); });
+      overM.forEach(function (x) { h += ligne(x.m.nom, x.t.r, x.t.conseille, x.m.prix); });
       h += "</div>";
     } else {
-      h += '<div class="alert okay"><b>Tous les plats sont sous le coût matière visé.</b></div>';
+      h += '<div class="alert okay"><b>Tout est sous le coût matière visé.</b></div>';
     }
-    h += '<div class="card"><p class="label">Plat par plat</p>';
-    rs.forEach(function (r) {
-      var rr = ratio(r), w = Math.min(rr / 0.6, 1) * 100, tg = Math.min(cible / 0.6, 1) * 100;
-      h += '<div class="bar-row"><span>' + esc(r.nom) + '</span><span class="num small">' + eur(cout(r)) + " · " + pct(rr) + '</span><div class="bar" aria-hidden="true"><i class="' + (rr > cible ? "over" : "") + '" style="width:' + w.toFixed(1) + '%"></i><span class="target" style="left:' + tg.toFixed(1) + '%"></span></div></div>';
-    });
-    h += '<p class="small muted">Le trait noir marque le coût matière visé.</p></div>';
+    var barre = function (nom, c, x, but) {
+      var w = Math.min(x / 0.6, 1) * 100, tg = Math.min(but / 0.6, 1) * 100;
+      return '<div class="bar-row"><span>' + esc(nom) + '</span><span class="num small">' + eur(c) + " · " + pct(x) + '</span><div class="bar" aria-hidden="true"><i class="' + (x > but ? "over" : "") + '" style="width:' + w.toFixed(1) + '%"></i><span class="target" style="left:' + tg.toFixed(1) + '%"></span></div></div>';
+    };
+    var bloc = function (titre, lignes, note) { return lignes ? '<div class="card"><p class="label">' + titre + "</p>" + lignes + '<p class="small muted">' + note + "</p></div>" : ""; };
+    h += bloc("Plat par plat", plats.map(function (r) { return barre(r.nom, cout(r), ratio(r), cible(r)); }).join(""), "Le trait noir marque le coût matière visé.");
+    h += bloc("Menus", menus.map(function (x) { return barre(x.m.nom, x.t.moy, x.t.r, state.cible / 100); }).join(""), "Coût moyen, si chaque choix se vend autant.");
+    h += bloc("Boissons", verres.map(function (r) { return barre(r.nom, cout(r), ratio(r), cible(r)); }).join(""), "Le trait noir marque le coût visé pour les boissons.");
 
     h += '<div class="card"><div class="row" style="justify-content:space-between"><p class="label">Prix des ingrédients utilisés</p>' +
          photoButton("facture", "invoice-photo", "Photo de facture") + "</div>";
@@ -645,6 +739,7 @@
   // ---------- Feuille d'édition ----------
   var draft = null, draftConfirmDelete = false;
   function openEditor(id) {
+    if (id && parId(state.menus, id)) { openFormule(id); return; }
     document.getElementById("toast-root").innerHTML = "";
     var r = id ? parId(state.recettes, id) || prepa(id) : null;
     draft = r ? JSON.parse(JSON.stringify(r)) : { id: "r" + Date.now(), nom: "", noms: {}, prix: 12, lignes: [], traces: [], tracesNote: "", variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, statut: "ok", _new: true };
@@ -652,8 +747,9 @@
     renderSheet();
   }
   function openPrep() { openEditor(null); draft.id = "p" + Date.now(); draft.prep = true; draft.rendement = 1; draft.unite = "kg"; renderSheet(); }
+  function openBoisson() { openEditor(null); draft.cat = "boisson"; draft.prix = 5; renderSheet(); }
   function pret() { return !!(draft.nom.trim() && draft.lignes.length && (!draft.prep || draft.rendement > 0)); }
-  function closeEditor() { draft = null; fi = null; document.getElementById("sheet-root").innerHTML = ""; }
+  function closeEditor() { draft = null; fi = null; fm = null; document.getElementById("sheet-root").innerHTML = ""; }
   function ligneDetail(l, g) {
     var a = achat(l, g);
     return (perte(l, g) ? "À acheter : " + qte(a, g.unite) + " · " : "") + '<span class="num">' + eur(g.prix * a) + "</span>";
@@ -661,8 +757,8 @@
   function resultat() {
     var r = draft, c = contient(r), t = traces(r), h = '<p class="label">Résultat</p><div class="chips">' + chipsFor(r) + "</div>";
     if (r.prep) return h + '<div class="meta"><span>Coût total <span class="num">' + eur(cout(r)) + '</span></span><span>Soit <span class="num">' + (r.rendement > 0 ? eur(cout(r) / r.rendement) : "–") + "</span> / " + esc(r.unite) + "</span></div>";
-    var rr = ratio(r), over = rr > state.cible / 100;
-    return h + '<div class="meta"><span>Coût matière <span class="num">' + eur(cout(r)) + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + pct(rr) + '</span><span>Prix minimum pour tenir ' + state.cible + ' % : <span class="num">' + eur(conseille(r)) + "</span></span></div>";
+    var rr = ratio(r), over = rr > cible(r);
+    return h + '<div class="meta"><span>Coût matière <span class="num">' + eur(cout(r)) + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + pct(rr) + '</span><span>Prix minimum pour tenir ' + nb(cible(r) * 100) + ' % : <span class="num">' + eur(conseille(r)) + "</span></span></div>";
   }
   // Un chiffre change : seuls les résultats se mettent à jour, le champ suivant garde la main
   function majFiche() {
@@ -672,12 +768,13 @@
   }
   function renderSheet() {
     if (fi) { renderIng(); return; }
+    if (fm) { renderFormule(); return; }
     if (!draft) return;
     var r = draft, c = contient(r), t = traces(r);
     var tri = function (a, b) { return a.nom.localeCompare(b.nom, "fr"); };
     var opts = state.ingredients.slice().sort(tri), maison = state.preparations.filter(function (p) { return !r.prep || !depend(p.id, r.id); }).sort(tri);
     var h = '<div class="sheet-bg" data-act="sheet-bg"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">';
-    h += '<div class="sheet-head"><h2 id="sheet-title">' + (r.prep ? (r._new ? "Nouvelle préparation" : "Préparation maison") : r._new ? "Nouvelle recette" : "Fiche recette") + '</h2><button class="icon-btn" data-act="close" aria-label="Fermer">×</button></div>';
+    h += '<div class="sheet-head"><h2 id="sheet-title">' + (r.prep ? (r._new ? "Nouvelle préparation" : "Préparation maison") : boisson(r) ? (r._new ? "Nouvelle boisson" : "Fiche boisson") : r._new ? "Nouvelle recette" : "Fiche recette") + '</h2><button class="icon-btn" data-act="close" aria-label="Fermer">×</button></div>';
     if (r.statut === "a_verifier") h += '<div class="alert" style="background:var(--warn-soft);color:var(--warn)"><b>Pré-remplie depuis la photo : vérifie les ingrédients et les quantités.</b></div>';
     if (r.prep) {
       var bloque = usages(r.id).length > 0;
@@ -686,11 +783,12 @@
            '<div class="field"><label class="label" for="f-unite">Unité</label><select id="f-unite" data-f="unite"' + (bloque ? " disabled" : "") + ">" + ["kg", "L", "pièce"].map(function (u) { return "<option" + (u === r.unite ? " selected" : "") + ">" + u + "</option>"; }).join("") + "</select></div></div>";
       h += '<p class="small muted">Pèse le résultat final : la réduction ou l\'évaporation est alors déjà comptée.' + (bloque ? " L'unité ne change plus, car des plats l'utilisent." : "") + "</p>";
     } else {
-      h += '<div class="grid2"><div class="field"><label class="label" for="f-nom">Nom du plat</label><input id="f-nom" type="text" data-f="nom" value="' + esc(r.nom) + '" placeholder="Ex. Salade de chèvre chaud"></div>' +
+      h += '<div class="grid2"><div class="field"><label class="label" for="f-nom">' + (boisson(r) ? "Nom de la boisson" : "Nom du plat") + '</label><input id="f-nom" type="text" data-f="nom" value="' + esc(r.nom) + '" placeholder="Ex. ' + (boisson(r) ? "Rosé de Provence, 12 cl" : "Salade de chèvre chaud") + '"></div>' +
            '<div class="field"><label class="label" for="f-prix">Prix TTC (€)</label><input id="f-prix" type="number" min="0" step="0.5" inputmode="decimal" data-f="prix" value="' + r.prix + '"></div></div>';
+      if (boisson(r)) h += '<div class="field"><label class="label" for="f-alcool">TVA</label><select id="f-alcool" data-f="alcool"><option value="0">Sans alcool : ' + nb(state.tvaR) + ' %</option><option value="1"' + (r.alcool ? " selected" : "") + ">Avec alcool : " + nb(state.tvaN) + " %</option></select></div>";
     }
 
-    h += '<div class="field"><span class="label">' + (r.prep ? "Ingrédients pour toute la préparation" : "Ingrédients par portion") + '</span><p class="small muted">Tape la quantité ' + (r.prep ? "utilisée, une fois parée" : "servie dans l'assiette") + ". La perte (épluchage, parage, cuisson) donne ce qu'il faut acheter.</p>";
+    h += '<div class="field"><span class="label">' + (r.prep ? "Ingrédients pour toute la préparation" : boisson(r) ? "Ce qu'il y a dans le verre" : "Ingrédients par portion") + '</span><p class="small muted">Tape la quantité ' + (r.prep ? "utilisée, une fois parée" : boisson(r) ? "servie (12 cl = 120 ml)" : "servie dans l'assiette") + ". La perte (" + (boisson(r) ? "fond de bouteille, casse" : "épluchage, parage, cuisson") + ") donne ce qu'il faut acheter.</p>";
     r.lignes.forEach(function (l, i) {
       var g = ing(l.ing); if (!g) return;
       var shown = bigUnit(g.unite) ? Math.round(l.q * 1000 * 10) / 10 : l.q;
@@ -718,6 +816,7 @@
 
     h += '<div class="row" style="justify-content:space-between"><button class="btn primary" data-act="save"' + (pret() ? "" : " disabled") + ">Enregistrer la fiche</button>";
     if (!r._new && r.prep && usages(r.id).length) h += '<span class="small muted">Utilisée dans ' + esc(usages(r.id).join(", ")) + " : retire-la d'abord pour la supprimer.</span>";
+    else if (!r._new && menusAvec(r.id).length) h += '<span class="small muted">Dans le menu ' + esc(menusAvec(r.id).join(", ")) + " : retire-la d'abord pour la supprimer.</span>";
     else if (!r._new) h += draftConfirmDelete ? '<span class="row"><button class="btn danger" data-act="del-yes">Oui, supprimer</button><button class="btn" data-act="del-no">Annuler</button></span>' : holdButton("btn danger", 'data-id="' + esc(r.id) + '"');
     h += "</div></div></div>";
     poser(h);
@@ -794,6 +893,66 @@
     var last = document.getElementById("q-" + (draft.lignes.length - 1)); if (last) { last.focus(); last.select(); }
   }
 
+  // ---------- Fiche menu ----------
+  var fm = null;
+  function openFormule(id) {
+    document.getElementById("toast-root").innerHTML = "";
+    var m = id ? parId(state.menus, id) : null;
+    fm = m ? JSON.parse(JSON.stringify(m)) : { id: "m" + Date.now(), nom: "", noms: {}, prix: 25, etapes: [{ type: "entree", choix: [] }, { type: "plat", choix: [] }, { type: "dessert", choix: [] }], _new: true };
+    draftConfirmDelete = false; renderSheet();
+  }
+  function manqueMenu() {
+    if (!fm.nom.trim()) return "Il manque le nom du menu.";
+    if (!(fm.prix > 0)) return "Il manque le prix.";
+    if (!fm.etapes.length) return "Ajoute au moins une étape.";
+    if (fm.etapes.some(function (e) { return !choixDe(e).length; })) return "Chaque étape a besoin d'au moins un plat. Retire celles qui ne servent pas.";
+    return "";
+  }
+  function resultatMenu() {
+    var t = calcMenu(fm), over = t.r > state.cible / 100, h = '<p class="label">Résultat</p>';
+    if (!t.moy) return h + '<p class="small muted">Ajoute des plats pour voir le coût du menu.</p>';
+    h += '<div class="meta"><span>Coût moyen <span class="num">' + eur(t.moy) + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + pct(t.r) + '</span><span>Il reste <span class="num">' + eur(t.gain) + "</span> HT par menu</span></div>";
+    if (t.max - t.min > 0.005) h += '<p class="small">Selon les choix du client : de <span class="num">' + eur(t.min) + "</span> (" + pct(t.rMin) + ') à <span class="num">' + eur(t.max) + "</span> (" + pct(t.rMax) + "). Les choix les plus chers : " + esc(t.chers.join(" + ")) + ".</p>";
+    h += '<p class="small muted">Prix minimum pour tenir ' + nb(state.cible) + ' % en moyenne : <span class="num">' + eur(t.conseille) + "</span>.";
+    if (t.carte > fm.prix) h += " À la carte, le client paierait environ " + eur(t.carte) + ".";
+    if (fm.etapes.some(function (e) { return choixDe(e).some(function (x) { return x.alcool; }); })) h += " La part de l'alcool est comptée à " + nb(state.tvaN) + " %, au prorata des prix à la carte.";
+    return h + "</p>";
+  }
+  function majFormule() {
+    document.getElementById("live").innerHTML = resultatMenu();
+    var m = manqueMenu(); document.getElementById("m-manque").textContent = m; sheetRoot.querySelector('[data-act="m-save"]').disabled = !!m;
+  }
+  function renderFormule() {
+    var h = '<div class="sheet-bg" data-act="sheet-bg"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="sheet-head"><h2 id="sheet-title">' + (fm._new ? "Nouveau menu" : "Fiche menu") + '</h2><button class="icon-btn" data-act="close" aria-label="Fermer">×</button></div>';
+    h += '<div class="grid2"><div class="field"><label class="label" for="m-nom">Nom du menu</label><input id="m-nom" type="text" value="' + esc(fm.nom) + '" placeholder="Ex. Formule du midi"></div><div class="field"><label class="label" for="m-prix">Prix TTC (€)</label><input id="m-prix" type="number" min="0" step="0.5" inputmode="decimal" value="' + fm.prix + '"></div></div>';
+    fm.etapes.forEach(function (e, i) {
+      h += '<div class="card etape"><div class="etape-tete"><select id="e-' + i + '" data-etape="' + i + '" aria-label="Type de l\'étape ' + (i + 1) + '">' + Object.keys(CC.ETAPES).map(function (k) { return '<option value="' + k + '"' + (k === e.type ? " selected" : "") + ">" + esc(CC.ETAPES[k].fr) + "</option>"; }).join("") + '</select><button class="icon-btn" data-act="m-del-etape" data-i="' + i + '" aria-label="Retirer cette étape">−</button></div>';
+      choixDe(e).forEach(function (x, k) {
+        h += (k ? '<span class="small muted">ou</span>' : "") + '<div class="choix"><span>' + esc(x.nom) + '</span><span class="num small">' + eur(cout(x)) + '</span><button class="icon-btn" data-act="m-del" data-i="' + i + '" data-id="' + esc(x.id) + '" aria-label="Retirer ' + esc(x.nom) + '">−</button></div>';
+      });
+      var libres = state.recettes.filter(function (x) { return e.choix.indexOf(x.id) < 0 && boisson(x) === (e.type === "boisson"); }).sort(function (a, b) { return a.nom.localeCompare(b.nom, "fr"); });
+      h += '<select id="ec-' + i + '" data-ajout="' + i + '" aria-label="Ajouter un choix"' + (libres.length ? "" : " disabled") + '><option value="">' + (libres.length ? (e.choix.length ? "+ Ajouter un autre choix…" : "+ Choisir…") : e.type === "boisson" ? "Pas d'autre boisson dans tes fiches" : "Pas d'autre plat dans tes fiches") + "</option>" + libres.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.nom) + "</option>"; }).join("") + "</select></div>";
+    });
+    h += '<div class="row"><button class="btn" data-act="m-etape">+ Ajouter une étape</button></div>';
+    h += '<div class="live" id="live">' + resultatMenu() + '</div><p class="small" id="m-manque" role="status" style="color:var(--danger)">' + (fm._new ? "" : esc(manqueMenu())) + "</p>";
+    h += '<div class="row" style="justify-content:space-between"><button class="btn primary" data-act="m-save"' + (manqueMenu() ? " disabled" : "") + ">Enregistrer le menu</button>";
+    if (!fm._new) h += draftConfirmDelete ? '<span class="row"><button class="btn danger" data-act="del-yes">Oui, supprimer</button><button class="btn" data-act="del-no">Annuler</button></span>' : holdButton("btn danger", 'data-id="' + esc(fm.id) + '"');
+    poser(h + "</div></div></div>");
+  }
+  function clicFormule(act, b) {
+    if (act === "close" || act === "sheet-bg") closeEditor();
+    if (act === "m-etape") { var pris = fm.etapes.map(function (e) { return e.type; }); fm.etapes.push({ type: Object.keys(CC.ETAPES).filter(function (k) { return pris.indexOf(k) < 0; })[0] || "plat", choix: [] }); renderSheet(); }
+    if (act === "m-del-etape") { fm.etapes.splice(+b.dataset.i, 1); renderSheet(); }
+    if (act === "m-del") { var e = fm.etapes[+b.dataset.i]; e.choix = e.choix.filter(function (x) { return x !== b.dataset.id; }); renderSheet(); }
+    if (act === "del-no") { draftConfirmDelete = false; renderSheet(); }
+    if (act === "del-yes") removeRecipe(fm.id);
+    if (act === "m-save" && !manqueMenu()) {
+      var clean = JSON.parse(JSON.stringify(fm)), i = state.menus.findIndex(function (x) { return x.id === clean.id; }); delete clean._new;
+      if (i >= 0) { if (state.menus[i].nom !== clean.nom) clean.noms = {}; state.menus[i] = clean; } else state.menus.unshift(clean);
+      touch(); closeEditor(); render(); toast("Menu enregistré");
+    }
+  }
+
   // ---------- Événements ----------
   document.querySelector(".tabs").addEventListener("click", function (e) {
     var b = e.target.closest(".tab"); if (!b) return;
@@ -807,6 +966,8 @@
     var act = b.dataset.act;
     if (act === "new") openEditor(null);
     if (act === "new-prep") openPrep();
+    if (act === "new-boisson") openBoisson();
+    if (act === "new-menu") openFormule(null);
     if (act === "new-ing") openIng(null);
     if (act === "edit-ing") openIng(b.dataset.id);
     if (act === "sous") { sous = b.dataset.k; query = ""; searchOpen = false; aRestaurer = null; render(); document.getElementById(b.id).focus({ preventScroll: true }); }
@@ -816,9 +977,9 @@
     if (act === "edit") { closeMenu(); openEditor(b.dataset.id); }
     if (act === "more") openMenu(b);
     if (act === "dup") {
-      var estPrep = !!prepa(b.dataset.id), liste = estPrep ? state.preparations : state.recettes, at = -1; liste.forEach(function (x, k) { if (x.id === b.dataset.id) at = k; });
-      var copy = JSON.parse(JSON.stringify(liste[at])); copy.id = (estPrep ? "p" : "r") + Date.now(); copy.nom += " (copie)"; copy.noms = {};
-      liste.splice(at + 1, 0, copy); touch(); render(); toast(estPrep ? "Préparation dupliquée" : "Recette dupliquée");
+      var estPrep = !!prepa(b.dataset.id), estMenu = !!parId(state.menus, b.dataset.id), liste = estPrep ? state.preparations : estMenu ? state.menus : state.recettes, at = -1; liste.forEach(function (x, k) { if (x.id === b.dataset.id) at = k; });
+      var copy = JSON.parse(JSON.stringify(liste[at])); copy.id = (estPrep ? "p" : estMenu ? "m" : "r") + Date.now(); copy.nom += " (copie)"; copy.noms = {};
+      liste.splice(at + 1, 0, copy); touch(); render(); toast(estPrep ? "Préparation dupliquée" : estMenu ? "Menu dupliqué" : "Fiche dupliquée");
     }
     if (act === "search") { if (!searchOpen) setSearch(true); else document.getElementById("search").focus(); }
     if (act === "search-close") setSearch(false);
@@ -844,10 +1005,10 @@
     if (act === "inv-cancel") { pendingInvoice = null; render(); }
     if (act === "reset") { confirmReset = true; render(); }
     if (act === "reset-no") { confirmReset = false; render(); }
-    if (act === "reset-yes") { state = SAMPLE(); confirmReset = false; pendingInvoice = null; save(); render(); toast("Données d'exemple rétablies"); }
+    if (act === "reset-yes") { state = SAMPLE(); completerEtat(); confirmReset = false; pendingInvoice = null; save(); render(); toast("Données d'exemple rétablies"); }
   });
 
-  document.getElementById("view").addEventListener("toggle", function (e) { if (e.target.id === "style-details") styleOuvert = e.target.open; }, true);
+  document.getElementById("view").addEventListener("toggle", function (e) { if (e.target.id === "style-details") styleOuvert = e.target.open; if (e.target.id === "tva-details") tvaOuvert = e.target.open; }, true);
   document.getElementById("view").addEventListener("input", function (e) { if (e.target.dataset.style) { setTheme(e.target.dataset.style, e.target.value); majApercu(); } if (e.target.id === "search") { query = e.target.value; filterList(); } });
   document.getElementById("view").addEventListener("change", function (e) {
     var el = e.target;
@@ -867,7 +1028,8 @@
         .catch(function () { el.value = ""; toast("Ce fichier n'est pas une sauvegarde Carte Claire complète. Tes fiches n'ont pas changé."); });
     }
     if (el.id === "st-logo" && el.files && el.files.length) lireLogo(el.files[0]);
-    if (el.id === "cible") { var c = parseFloat(el.value); if (c > 0 && c < 100) { state.cible = c; save(); render(); } }
+    if (el.id === "cible" || el.id === "cibleB") { var c = parseFloat(el.value); if (c > 0 && c <= 80) state[el.id] = c; touch(); render(); }
+    if (el.id === "tvaR" || el.id === "tvaN") { var tv = parseFloat(el.value); if (tv >= 0 && tv <= 50) state[el.id] = tv; touch(); render(); }
     if (el.id === "import-photo" && el.files && el.files.length) {
       var r = { id: "r" + Date.now(), nom: "Salade de chèvre chaud, miel et noisettes", noms: {}, prix: 14,
         lignes: [L("salade", 0.08), L("chevre", 0.08), L("pain", 0.04), L("miel", 0.01), L("noisettes", 0.015), L("huile_olive", 0.015), L("vinaigre", 0.005), L("moutarde", 0.003)],
@@ -892,6 +1054,10 @@
   sheetRoot.addEventListener("click", function (e) {
     if (fi) {
       var bi = e.target.closest("[data-act]"); if (bi && (bi.dataset.act !== "sheet-bg" || e.target === bi)) clicIng(bi.dataset.act);
+      return;
+    }
+    if (fm) {
+      var bm = e.target.closest("[data-act]"); if (bm && (bm.dataset.act !== "sheet-bg" || e.target === bm)) clicFormule(bm.dataset.act, bm);
       return;
     }
     if (!draft) return;
@@ -938,6 +1104,11 @@
       if (ie.dataset.ial) { fi.al = fi.al.filter(function (x) { return x !== ie.dataset.ial; }); if (ie.checked) { fi.al.push(ie.dataset.ial); fi.aucun = false; } }
       majIng(); return;
     }
+    if (fm) {
+      if (e.target.id === "m-nom") { fm.nom = e.target.value; majFormule(); }
+      if (e.target.id === "m-prix") { fm.prix = Math.max(0, parseFloat(e.target.value) || 0); majFormule(); }
+      return;
+    }
     if (!draft) return;
     var el = e.target, f = el.dataset.f;
     if (f === "nom") { draft.nom = el.value; majFiche(); }
@@ -956,8 +1127,15 @@
     if (f === "variante") draft.variante.fr = el.value;
   });
   sheetRoot.addEventListener("change", function (e) {
+    if (fm && !fi) {
+      var em = e.target;
+      if (em.dataset.etape) { var et = fm.etapes[+em.dataset.etape], av = et.type; et.type = em.value; if ((av === "boisson") !== (et.type === "boisson")) et.choix = []; renderSheet(); }
+      if (em.dataset.ajout && em.value) { fm.etapes[+em.dataset.ajout].choix.push(em.value); renderSheet(); }
+      return;
+    }
     if (fi || !draft) return;
     var el = e.target;
+    if (el.dataset.f === "alcool") { draft.alcool = el.value === "1"; if (!draft.alcool) delete draft.alcool; majFiche(); }
     if (el.dataset.f === "unite") { draft.unite = el.value; majFiche(); }
     if (el.id === "add-ing" && el.value) { if (el.value === "__new") openIng(null); else ajouterLigne(el.value); return; }
     if (el.dataset.act === "trace") {
@@ -969,7 +1147,7 @@
       if (el.checked && j < 0) draft.variante.retire.push(el.value); if (!el.checked && j >= 0) draft.variante.retire.splice(j, 1); renderSheet();
     }
   });
-  document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; if (fi) closeIng(); else if (draft) closeEditor(); });
+  document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; if (fi) closeIng(); else if (draft || fm) closeEditor(); });
 
   // ---------- Accès restaurateur (démonstration) ----------
   function unlock() { document.body.classList.remove("locked"); var g = document.getElementById("gate"); if (g) g.hidden = true; }

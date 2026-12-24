@@ -11,6 +11,9 @@ La carte client ne reçoit que les plats, leurs prix de vente et leurs allergèn
 - **Ingrédients** : création et modification, prix calculé depuis l'achat (ex. 90 € pour 3 kg), perte habituelle en %, allergènes à cocher ou à confirmer absents.
 - **Pertes** : on saisit la quantité servie ; quantité à acheter = quantité servie ÷ (1 − perte). Modifiable ligne par ligne.
 - **Préparations maison** (sauces, fonds, pâtes) : utilisées comme un ingrédient ; coût, allergènes et traces suivent dans les plats, même sur plusieurs niveaux.
+- **Boissons** : fiches à part, avec ou sans alcool, et leur propre coût visé.
+- **Menus** : étapes et choix pris dans les fiches ; coût minimum, moyen et maximum. Prix HT = prix du menu × (somme des prix HT à la carte ÷ somme des prix TTC), soit la ventilation du BOI-TVA-LIQ-30-20-10-20, § 80 (18 € TTC avec vin → 16,02 € HT).
+- **TVA** : 10 % sur place et 20 % sur l'alcool par défaut, réglables dans Marges.
 - **Sauvegarde** : un fichier JSON à garder ou à restaurer sur un autre appareil. Un fichier incomplet est refusé, pour ne jamais perdre un allergène en silence.
 - Données d'exemple ; les prix des ingrédients sont fictifs.
 - L'import photo, le scan de code-barres et la lecture de facture sont simulés.
