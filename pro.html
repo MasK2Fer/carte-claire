@@ -20,8 +20,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <title>Carte Claire · Restaurateur</title>
-<link rel="stylesheet" href="style.css?v=15">
-<link rel="stylesheet" href="pro.css?v=15" media="screen">
+<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="pro.css?v=16" media="screen">
 </head>
 <body class="locked app pro">
 <div class="gate" id="gate">
@@ -49,6 +49,7 @@
   <footer class="pied no-print">
   <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur et mettent à jour la carte client sur ce même téléphone.</p>
   <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
+    <li><b>24 décembre 2026</b> : nouveau plat d’exemple avec trois préparations maison : paleron de bœuf, purée à la truffe, carottes glacées à l’orange et jus au vin rouge.</li>
     <li><b>24 décembre 2026</b> : sur la carte client, un plat avec des traces possibles de l’allergène coché passe dans « À vérifier avec le personnel ». Textes plus gros, et une fiche modifiée ne se ferme plus sans confirmation.</li>
     <li><b>24 décembre 2026</b> : accès direct par lien ou QR code, et nouveautés reçues tout de suite, sans rien réinstaller.</li>
     <li><b>24 décembre 2026</b> : décompte des plats en direct dans l’onglet Service. Un plat épuisé est signalé sur la carte client, et les assiettes servies remplissent les ventes.</li>
@@ -76,8 +77,8 @@
 <div id="toast-root"></div>
 <button id="maj" class="maj no-print" type="button" hidden><span>Nouvelle version prête</span><b>Mettre à jour</b></button>
 
-<script src="qrcode.min.js?v=15"></script>
-<script src="commun.js?v=15"></script>
+<script src="qrcode.min.js?v=16"></script>
+<script src="commun.js?v=16"></script>
 <script>
 (function () {
   "use strict";
@@ -132,11 +133,22 @@
     ING("chocolat", "Chocolat noir 70 %", "kg", 16.00, ["soja"]),
     ING("basilic", "Basilic", "botte", 1.20, []),
     ING("citron", "Citron", "pièce", 0.35, []),
+    ING("carotte_fane", "Carottes fanes", "kg", 2.80, []),
+    ING("orange", "Orange", "pièce", 0.45, []),
+    ING("sucre_roux", "Sucre roux", "kg", 2.20, []),
+    ING("laurier", "Laurier", "botte", 1.50, []),
+    ING("persil", "Persil", "botte", 1.10, []),
+    ING("vinaigre_xeres", "Vinaigre de Xérès", "L", 7.00, ["sulfites"]),
+    ING("ratte", "Pommes de terre rattes", "kg", 2.60, []),
+    ING("truffe", "Brisures de truffe noire", "kg", 600.00, []),
+    ING("echalote", "Échalotes", "kg", 3.20, []),
+    ING("vin_cuisine", "Vin rouge de cuisine", "L", 4.00, ["sulfites"]),
+    ING("fond_veau", "Fond brun de veau", "L", 4.50, ["celeri", "sulfites"]),
     ING("sel_poivre", "Sel et poivre", "kg", 2.00, [])
   ];
 
   // Pertes habituelles d'EXEMPLE (épluchage, parage), en % : à remplacer par les vraies
-  var PERTES = { carotte: 15, courgette: 10, champignon: 10, oignon: 10, celeri: 15, pdt: 20, agneau: 25, boeuf: 25, calamars: 30, crevettes: 45, salade: 10 };
+  var PERTES = { carotte: 15, carotte_fane: 15, ratte: 20, echalote: 15, courgette: 10, champignon: 10, oignon: 10, celeri: 15, pdt: 20, agneau: 25, boeuf: 25, calamars: 30, crevettes: 45, salade: 10 };
   BASE.forEach(function (g) { g.perte = PERTES[g.id] || 0; });
 
   function L(ing, q) { return { ing: ing, q: q }; }
@@ -163,6 +175,9 @@
           lignes: [L("pates", 0.12), L("pr_pesto", 0.1)],
           traces: [], tracesNote: "",
           variante: { fr: "Pesto sans noisettes", en: "Pesto without hazelnuts", de: "Pesto ohne Haselnüsse", it: "Pesto senza nocciole", es: "Pesto sin avellanas", retire: ["fruits_coque"] }, statut: "ok" },
+        { id: "r8", nom: "Paleron de bœuf, purée à la truffe, carottes glacées à l'orange, jus aux échalotes confites", noms: {"en": "Braised beef blade, truffle mash, orange-glazed carrots, confit shallot red wine jus", "de": "Geschmortes Schaufelstück vom Rind, Trüffelpüree, Orangen-Karotten, Rotweinjus mit Schalotten", "it": "Cappello del prete brasato, purè al tartufo, carote glassate all'arancia, salsa al vino rosso e scalogno", "es": "Espaldilla de ternera, puré con trufa, zanahorias glaseadas a la naranja, jugo de vino tinto y chalotas"}, prix: 25,
+          lignes: [L("boeuf", 0.2), L("pr_puree", 0.15), L("pr_carottes", 2), L("pr_jus", 0.08)],
+          traces: [], tracesNote: "", variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, statut: "ok" },
         { id: "r5", nom: "Moelleux au chocolat", noms: { en: "Chocolate fondant", de: "Schokoladen-Fondant", it: "Tortino al cioccolato", es: "Coulant de chocolate" }, prix: 8,
           lignes: [L("chocolat", 0.06), L("beurre", 0.04), L("oeuf", 1.5), L("sucre", 0.04), L("farine", 0.015)],
           traces: ["fruits_coque"], tracesNote: "Préparé à côté des desserts aux noisettes",
@@ -180,8 +195,18 @@
       preparations: [
         { id: "pr_pesto", prep: true, nom: "Pesto maison", rendement: 1, unite: "kg",
           lignes: [L("basilic", 5), L("parmesan", 0.3), L("huile_olive", 0.3), L("noisettes", 0.2), L("ail", 0.05)],
+          traces: [], tracesNote: "", variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, statut: "ok" },
+        { id: "pr_carottes", prep: true, nom: "Carottes glacées à l'orange", rendement: 20, unite: "pièce", // 10 assiettes
+          lignes: [L("carotte_fane", 1.1), L("sucre_roux", 0.1), L("beurre", 0.1), L("orange", 4), L("vinaigre_xeres", 0.06), L("ail", 0.02), L("laurier", 0.2), L("persil", 0.3), L("sel_poivre", 0.01)],
+          traces: [], tracesNote: "", variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, statut: "ok" },
+        { id: "pr_puree", prep: true, nom: "Purée façon Robuchon à la truffe", rendement: 1.5, unite: "kg",
+          lignes: [L("ratte", 1), L("beurre", 0.25), L("lait", 0.25), L("truffe", 0.03), L("sel_poivre", 0.015)],
+          traces: [], tracesNote: "", variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, statut: "ok" },
+        { id: "pr_jus", prep: true, nom: "Jus au vin rouge, échalotes confites", rendement: 0.8, unite: "kg",
+          lignes: [L("echalote", 0.4), L("vin_cuisine", 0.75), L("fond_veau", 1), L("beurre", 0.06), L("sucre", 0.02), L("laurier", 0.1), L("sel_poivre", 0.005)],
           traces: [], tracesNote: "", variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, statut: "ok" }
       ],
+      ajouts: ["r8"],
       maj: new Date().toISOString().slice(0, 10)
     };
   }
@@ -201,6 +226,16 @@
     if (!state.servis) state.servis = {};
     // Famille d'un plat : sert à comparer une entrée avec une entrée. Sans choix : plat.
     state.recettes.forEach(function (x) { if (!boisson(x) && !x.fam) x.fam = x.nom === "Velouté de champignons" ? "entree" : x.nom === "Moelleux au chocolat" ? "dessert" : "plat"; });
+    // Nouveau plat d'exemple : ajouté une seule fois, et seulement si toute la carte d'exemple est encore là
+    if (!Array.isArray(state.ajouts)) state.ajouts = [];
+    if (state.ajouts.indexOf("r8") < 0) {
+      var ex = SAMPLE(), la = function (l, x) { return l.some(function (y) { return y.id === x.id; }); };
+      if (ex.recettes.every(function (x) { return x.id === "r8" || state.recettes.some(function (y) { return y.id === x.id && y.nom === x.nom; }); })) {
+        ["ingredients", "preparations"].forEach(function (k) { ex[k].forEach(function (x) { if (!la(state[k], x)) state[k].push(x); }); });
+        var i = state.recettes.findIndex(function (x) { return x.id === "r5"; }), neuf = ex.recettes.filter(function (x) { return x.id === "r8"; })[0]; neuf.fam = "plat"; state.recettes.splice(i, 0, neuf);
+      }
+      state.ajouts.push("r8");
+    }
     if (state.tvaR == null) state.tvaR = 10;
     if (state.tvaN == null) state.tvaN = 20;
   }
@@ -630,6 +665,7 @@
     var n = { resto: T(d.resto, 80), cible: N(d.cible, 80) || 25, cibleB: N(d.cibleB, 80) || 25, tvaR: d.tvaR == null ? 10 : N(d.tvaR, 50), tvaN: d.tvaN == null ? 20 : N(d.tvaN, 50), lang: CC.LANGS.indexOf(d.lang) >= 0 ? d.lang : "fr", theme: CC.nettoyer(d.theme),
       ingredients: d.ingredients.map(function (g) { var x = { id: T(g.id, 40), nom: T(g.nom), unite: U(g.unite), prix: N(g.prix), al: AL(g.al), perte: N(g.perte, 95) }; if (g.src) x.src = T(g.src, 60); return x; }),
       recettes: d.recettes.map(function (r) { var x = fiche(r); x.prix = N(r.prix); x.noms = LG(r.noms); if (r.cat === "boisson") x.cat = "boisson"; else x.fam = FAMILLES.hasOwnProperty(r.fam) ? r.fam : "plat"; if (r.alcool === true) x.alcool = true; return x; }),
+      ajouts: (Array.isArray(d.ajouts) ? d.ajouts : []).map(function (x) { return T(x, 10); }),
       ordre: (Array.isArray(d.ordre) ? d.ordre : []).map(function (x) { return T(x, 40); }),
       ventes: (Array.isArray(d.ventes) ? d.ventes : []).filter(function (v) { return v && /^\d{4}-\d\d-\d\d$/.test(v.date) && SERVICES.hasOwnProperty(v.service); }).map(function (v) {
         var x = { date: v.date, service: v.service, ticket: N(v.ticket), lignes: (Array.isArray(v.lignes) ? v.lignes : []).map(function (l) { return { id: T(l.id, 40), nom: T(l.nom), type: ["plat", "boisson", "menu"].indexOf(l.type) >= 0 ? l.type : "plat", prix: N(l.prix), ht: N(l.ht), cout: N(l.cout), q: Math.round(N(l.q, 9999)) }; }) };
