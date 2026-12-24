@@ -502,3 +502,6 @@ input[type="date"] { width: 100%; min-width: 0; min-height: 44px; padding: var(-
 .band .btn.primary { background: #fff; border-color: #fff; color: var(--color-ink); }
 .band .btn.primary:hover { background: var(--color-paper-3); border-color: var(--color-paper-3); }
 .band .btn:not(.primary):hover { background: var(--color-ink-2); }
+
+.carte-absente { display: grid; gap: var(--space-md); justify-items: start; padding-block: var(--space-xl); }
+.carte-absente h1 { font-size: var(--text-xl); }

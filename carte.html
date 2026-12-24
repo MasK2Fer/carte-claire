@@ -18,9 +18,11 @@
   <p class="foot">Carte des allergènes réalisée avec Carte Claire · maquette</p>
 </main>
 <script src="commun.js?v=15"></script>
+<script src="enligne.js?v=15"></script>
 <script>
 (function () {
   "use strict";
+  var nav = "", choisie = false;
   var data = CC.lireCarte() || CC.EXEMPLE;
   // Ouverte par le QR code sur un autre téléphone : style du restaurant, plats d'exemple
   var lien = CC.lireLien(location.hash);
@@ -31,9 +33,33 @@
   var v = CC.habiller(document.documentElement, data.theme);
   if (v) document.querySelector('meta[name="theme-color"]').content = v["--color-sheet"];
   var lang = data.lang || "fr";
-  try { var nav = (navigator.language || "").slice(0, 2).toLowerCase(); if (CC.LANGS.indexOf(nav) >= 0) lang = nav; } catch (e) {}
+  try { nav = (navigator.language || "").slice(0, 2).toLowerCase(); if (CC.LANGS.indexOf(nav) >= 0) lang = nav; } catch (e) {}
   var sel = []; // reste en mémoire : jamais enregistré
   var box = document.getElementById("carte");
+  // Carte en ligne (carte.html?c=…) : les vrais plats, ou un message. Jamais les plats d'exemple, jamais une vieille copie.
+  var enLigne = (/[?&]c=([a-z0-9]{12})(?:&|$)/.exec(location.search) || [])[1] || (/[?&]c=/.test(location.search) ? "?" : ""), rev = 0, vueLe = 0, DIX_MIN = 6e5;
+  var MSG = {
+    fr: ["Chargement de la carte…", "La carte ne s'affiche pas.", "Demandez au personnel les plats et leurs allergènes.", "Réessayer"],
+    en: ["Loading the menu…", "The menu cannot be displayed.", "Please ask the staff about the dishes and their allergens.", "Try again"],
+    de: ["Karte wird geladen…", "Die Karte kann nicht angezeigt werden.", "Bitte fragen Sie das Personal nach den Gerichten und Allergenen.", "Erneut versuchen"],
+    it: ["Caricamento del menu…", "Il menu non è disponibile.", "Chiedi al personale i piatti e i loro allergeni.", "Riprova"],
+    es: ["Cargando la carta…", "La carta no se puede mostrar.", "Pregunte al personal por los platos y sus alérgenos.", "Reintentar"]
+  };
+  function message(attente) {
+    var m = MSG[lang]; document.documentElement.lang = lang; vueLe = 0; rev = 0;
+    box.innerHTML = attente ? '<p class="menu-q">' + m[0] + "</p>" : '<div class="carte-absente"><h1>' + m[1] + "</h1><p>" + m[2] + '</p><button class="btn" id="reessayer" type="button">' + m[3] + "</button></div>";
+    document.getElementById("etat").textContent = attente ? "" : m[1] + " " + m[2];
+  }
+  function charger() {
+    if (enLigne === "?" || !CC.enLigne.actif) { message(false); return Promise.resolve(); }
+    return CC.enLigne.lire(enLigne, rev).then(function (r) {
+      vueLe = Date.now(); if (!r.carte) return;
+      var premiere = !rev; rev = r.rev; data = r.carte;
+      if (premiere && !choisie) lang = CC.LANGS.indexOf(nav) >= 0 ? nav : data.lang;
+      var c = CC.habiller(document.documentElement, data.theme); if (c) document.querySelector('meta[name="theme-color"]').content = c["--color-sheet"];
+      var actif = document.activeElement && document.activeElement.id; render(actif && box.contains(document.activeElement) ? actif : "");
+    }).catch(function (e) { if (!vueLe || e.statut === 404 || Date.now() - vueLe > DIX_MIN) message(false); });
+  }
   function render(focusId) {
     document.documentElement.lang = lang;
     box.setAttribute("lang", lang);
@@ -45,7 +71,7 @@
   }
   box.addEventListener("click", function (e) {
     var b = e.target.closest('[data-act="lang"]'); if (!b) return;
-    lang = b.dataset.lang; render();
+    lang = b.dataset.lang; choisie = true; render();
   });
   box.addEventListener("change", function (e) {
     var el = e.target; if (el.dataset.act !== "pick") return;
@@ -53,6 +79,13 @@
     if (el.checked && i < 0) sel.push(el.value); if (!el.checked && i >= 0) sel.splice(i, 1);
     render(el.id);
   });
+  if (enLigne) {
+    document.getElementById("exemple").remove(); CC.habiller(document.documentElement, null); message(true); charger();
+    box.addEventListener("click", function (e) { if (e.target.id === "reessayer") { message(true); charger(); } });
+    var suivre = function () { if (document.visibilityState === "visible") charger(); };
+    document.addEventListener("visibilitychange", suivre); window.addEventListener("online", suivre); setInterval(suivre, 12e4);
+    return;
+  }
   render();
   // Sur le même appareil, la carte ouverte suit l'espace restaurateur : plat épuisé, prix, style
   window.addEventListener("storage", function () {

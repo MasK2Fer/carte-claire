@@ -1,7 +1,7 @@
 /* Utilisation sans réseau et mises à jour immédiates. À chaque mise en ligne, lancer ./publier.sh : il change V ici et les ?v= partout. */
 var V = "15", CACHE = "carte-claire-v" + V, q = "?v=" + V;
 var FICHIERS = ["./", "index.html", "pro.html", "carte.html", "manifest.webmanifest",
-  "style.css" + q, "pro.css" + q, "fonts.css" + q, "tokens.css" + q, "base.css" + q, "commun.js" + q, "qrcode.min.js" + q,
+  "style.css" + q, "pro.css" + q, "fonts.css" + q, "tokens.css" + q, "base.css" + q, "commun.js" + q, "enligne.js" + q, "qrcode.min.js" + q,
   "icones/icone-180.png", "icones/icone-192.png", "icones/icone-512.png",
   "fonts/hanken-grotesk-latin-400-normal.woff2", "fonts/hanken-grotesk-latin-500-normal.woff2", "fonts/hanken-grotesk-latin-600-normal.woff2",
   "fonts/newsreader-latin-opsz-normal.woff2", "fonts/newsreader-latin-opsz-italic.woff2",

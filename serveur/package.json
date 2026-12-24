@@ -1,0 +1,13 @@
+{
+  "name": "carte-claire-serveur",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "^4.177.0" },
+  "cloudflare": {
+    "bindings": {
+      "DB": { "description": "Base qui garde les cartes client. Laisse le nom proposé." },
+      "CODE_ACTIVATION": { "description": "Code à inventer, 12 caractères minimum. Il sert à activer la carte en ligne d'un restaurant. Garde-le pour toi." }
+    }
+  }
+}
