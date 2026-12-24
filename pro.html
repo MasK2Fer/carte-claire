@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#C8CED5">
 <meta name="description" content="Espace restaurateur de la maquette Carte Claire : recettes, tableau des allergènes, carte client et marges.">
 <title>Carte Claire · Restaurateur</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body class="locked app pro">
 <div class="gate" id="gate">
@@ -33,6 +33,7 @@
 </div>
 
 <nav class="tabs" role="tablist" aria-label="Sections">
+  <i class="tab-pill" aria-hidden="true"></i>
   <button class="tab" role="tab" id="tab-recettes" data-tab="recettes" aria-selected="true">Recettes</button>
   <button class="tab" role="tab" id="tab-allergenes" data-tab="allergenes" aria-selected="false">Allergènes</button>
   <button class="tab" role="tab" id="tab-carte" data-tab="carte" aria-selected="false">Carte client</button>
@@ -170,12 +171,139 @@
   function touch() { state.maj = new Date().toISOString().slice(0, 10); save(); }
   function frDate(iso) { var p = iso.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
 
+  // ---------- Animations ----------
+  var query = "", searchOpen = false;   // recherche
+  var loading = null;                   // { kind, t0 } pendant une lecture de photo simulée
+  var arriveId = null, fromBar = null;  // carte qui vient d'arriver, bouton qui reprend sa forme
+  var LOAD_MS = 1500, HOLD_MS = 900;
+
+  function movePill() {
+    var pill = document.querySelector(".tab-pill"), b = document.getElementById("tab-" + tab);
+    var left = b.offsetLeft, right = pill.parentNode.clientWidth - left - b.offsetWidth;
+    var before = parseFloat(pill.style.left);
+    pill.classList.remove("go-l", "go-r");
+    if (!isNaN(before) && Math.abs(before - left) > 1 && !movePill.resizing) pill.classList.add(left > before ? "go-r" : "go-l");
+    pill.style.left = left + "px"; pill.style.right = right + "px";
+  }
+  window.addEventListener("resize", function () { movePill.resizing = true; movePill(); movePill.resizing = false; });
+
+  function startLoad(kind, done) {
+    if (loading) return;
+    loading = { kind: kind, t0: Date.now() };
+    render();
+    setTimeout(function () {
+      loading = null; fromBar = kind; done(); fromBar = null;
+    }, LOAD_MS);
+  }
+  // Le même bouton photo, sous ses deux formes : bouton ou barre de progression
+  function photoButton(kind, id, label) {
+    if (loading && loading.kind === kind)
+      return '<span class="morph"><span class="btn ghost-label" aria-hidden="true">' + label + '</span><span class="progress" role="progressbar" aria-label="Lecture de la photo" style="--t:' + (loading.t0 - Date.now()) + 'ms"><i class="keep-motion"></i></span></span>';
+    return '<label class="btn' + (fromBar === kind ? " from-bar" : "") + '" for="' + id + '">' + label + '</label><input id="' + id + '" type="file" accept="image/*"' + (loading ? " disabled" : "") + ' hidden>';
+  }
+  function skeleton() { return '<div class="sk" aria-hidden="true"><b style="width:62%"></b><b style="width:88%"></b><b style="width:70%"></b><b style="width:40%"></b></div>'; }
+  function holdButton(cls, attrs) {
+    return '<button class="' + cls + ' hold" data-hold ' + attrs + ' aria-label="Supprimer : maintenir appuyé pour confirmer"><i class="keep-motion"></i><span><span class="h-off">Supprimer</span><span class="h-on">Maintiens…</span></span></button>';
+  }
+  function plain(t) { return String(t).toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  function filterList() {
+    var q = plain(query).trim(), n = 0;
+    Array.prototype.forEach.call(document.querySelectorAll(".rc"), function (el) {
+      var r = state.recettes.filter(function (x) { return x.id === el.dataset.id; })[0];
+      var txt = plain(r.nom + " " + r.lignes.map(function (l) { var g = ing(l.ing); return g ? g.nom : ""; }).join(" "));
+      var ok = txt.indexOf(q) >= 0; el.hidden = !ok; if (ok) n++;
+    });
+    var none = document.getElementById("no-match"); if (none) none.hidden = n > 0 || !q;
+  }
+  function setSearch(open) {
+    searchOpen = open; if (!open) query = "";
+    var box = document.querySelector(".search"); if (!box) return;
+    box.classList.toggle("open", open);
+    var input = document.getElementById("search"), btn = box.querySelector("button");
+    btn.setAttribute("aria-expanded", String(open));
+    if (open) input.focus({ preventScroll: true }); else { input.value = ""; btn.focus({ preventScroll: true }); }
+    filterList();
+  }
+  function closeMenu(focusBack) {
+    var m = document.querySelector(".menu:not(.out)"); if (!m) return;
+    var rc = m.parentNode, b = rc.querySelector(".more");
+    b.setAttribute("aria-expanded", "false"); m.classList.add("out");
+    setTimeout(function () { m.remove(); if (!rc.querySelector(".menu")) rc.classList.remove("menu-open"); }, 130);
+    if (focusBack) b.focus({ preventScroll: true });
+  }
+  function openMenu(b) {
+    var was = b.getAttribute("aria-expanded") === "true"; closeMenu(was); if (was) return;
+    var rc = b.parentNode, m = document.createElement("div"), id = 'data-id="' + esc(rc.dataset.id) + '"';
+    m.className = "menu"; m.setAttribute("role", "group"); m.setAttribute("aria-label", "Options de la recette");
+    if (innerHeight - b.getBoundingClientRect().bottom < 250) m.classList.add("up");
+    m.innerHTML = '<button data-act="edit" ' + id + '>Modifier</button><button data-act="dup" ' + id + '>Dupliquer</button>' + holdButton("", id);
+    rc.appendChild(m); rc.classList.add("menu-open"); b.setAttribute("aria-expanded", "true");
+    m.firstChild.focus({ preventScroll: true });
+  }
+  function removeRecipe(id) {
+    state.recettes = state.recettes.filter(function (x) { return x.id !== id; });
+    touch(); closeEditor(); render(); toast("Recette supprimée");
+  }
+  // Maintenir pour supprimer. Deux appuis courts, ou un lecteur d'écran, passent par la confirmation classique.
+  var held = null, shortPress = 0, swallow = false;
+  function holdStart(b) {
+    if (held) return;
+    b.classList.remove("hint"); b.classList.add("holding");
+    held = { b: b, timer: setTimeout(function () {
+      held = null; shortPress = 0; swallow = true;
+      removeRecipe(b.dataset.id);
+    }, HOLD_MS) };
+  }
+  function holdEnd(tap) {
+    if (!held) return;
+    var b = held.b; clearTimeout(held.timer); held = null;
+    b.classList.remove("holding");
+    if (!tap) return;
+    if (++shortPress >= 2) { shortPress = 0; askDelete(b.dataset.id); return; }
+    b.classList.add("hint"); setTimeout(function () { b.classList.remove("hint"); }, 1400);
+  }
+  function askDelete(id) {
+    if (!draft) { closeMenu(); openEditor(id); }
+    draftConfirmDelete = true; renderSheet();
+    var y = document.querySelector('[data-act="del-no"]'); if (y) { y.focus(); y.scrollIntoView({ block: "nearest" }); }
+  }
+  document.addEventListener("pointerdown", function (e) {
+    swallow = false;
+    if (!e.target.closest(".menu, .more")) closeMenu();
+    var b = e.target.closest("[data-hold]"); if (b && e.button === 0) holdStart(b);
+  });
+  document.addEventListener("pointerup", function () { holdEnd(true); });
+  document.addEventListener("pointercancel", function () { holdEnd(false); });
+  document.addEventListener("pointermove", function (e) {
+    if (!held || held.key) return;
+    var q = held.b.getBoundingClientRect();
+    if (e.clientX < q.left - 12 || e.clientX > q.right + 12 || e.clientY < q.top - 12 || e.clientY > q.bottom + 12) holdEnd(false);
+  });
+  document.addEventListener("contextmenu", function (e) { if (e.target.closest("[data-hold]")) e.preventDefault(); });
+  window.addEventListener("blur", function () { holdEnd(false); });
+  document.addEventListener("click", function (e) {
+    if (swallow && e.detail) { swallow = false; e.preventDefault(); e.stopPropagation(); return; }
+    var b = e.target.closest("[data-hold]"); if (b && e.detail === 0) askDelete(b.dataset.id);
+  }, true);
+  document.addEventListener("keydown", function (e) {
+    var b = e.target.closest && e.target.closest("[data-hold]");
+    if (b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); if (!e.repeat) { holdStart(b); if (held) held.key = true; } return; }
+    var m = e.target.closest && e.target.closest(".menu");
+    if (m && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault(); var all = m.querySelectorAll("button"), i = Array.prototype.indexOf.call(all, document.activeElement);
+      all[(i + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length].focus();
+    }
+    if (e.key === "Escape" && !draft) { if (document.querySelector(".menu:not(.out)")) closeMenu(true); else if (searchOpen) setSearch(false); }
+  });
+  document.addEventListener("keyup", function (e) { if (held && held.key && (e.key === "Enter" || e.key === " ")) holdEnd(true); });
+
   // ---------- Vues ----------
   function render() {
     document.getElementById("resto").value = state.resto;
     Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) { b.setAttribute("aria-selected", b.dataset.tab === tab ? "true" : "false"); });
+    movePill();
     var v = document.getElementById("view");
-    if (tab === "recettes") v.innerHTML = vRecettes();
+    if (tab === "recettes") { v.innerHTML = vRecettes(); filterList(); }
     if (tab === "allergenes") v.innerHTML = vAllergenes();
     if (tab === "carte") { v.innerHTML = vCarte(); drawQR(); }
     if (tab === "marges") v.innerHTML = vMarges();
@@ -190,19 +318,23 @@
   }
 
   function vRecettes() {
-    var h = '<div class="row" style="justify-content:space-between"><h2>Fiches recettes</h2><span class="muted small">' + state.recettes.length + " plats</span></div>";
+    var h = '<div class="list-head"><h2>Fiches recettes</h2><span class="muted small">' + state.recettes.length + ' plats</span>' +
+      '<div class="search' + (searchOpen ? " open" : "") + '" role="search"><button data-act="search" aria-label="Chercher une recette" aria-expanded="' + searchOpen + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>' +
+      '<input id="search" type="text" autocomplete="off" enterkeyhint="search" placeholder="Un plat ou un ingrédient" aria-label="Chercher un plat ou un ingrédient" value="' + esc(query) + '"><button class="search-x" data-act="search-close" aria-label="Fermer la recherche">×</button></div></div>';
     h += '<div class="row"><button class="btn primary" data-act="new">+ Nouvelle recette</button>' +
-         '<label class="btn" for="import-photo">Importer une photo de la carte</label>' +
-         '<input id="import-photo" type="file" accept="image/*" hidden></div>';
+         photoButton("carte", "import-photo", "Importer une photo de la carte") + "</div>";
     h += '<p class="small muted">L\'import photo est simulé dans cette maquette : il ajoute une recette pré-remplie à vérifier. La vraie version lira la carte.</p>';
+    h += '<p id="no-match" class="muted" hidden>Aucune recette ne correspond à cette recherche.</p>';
     h += '<div class="list">';
+    if (loading && loading.kind === "carte") h += skeleton();
     state.recettes.forEach(function (r, idx) {
       var rr = ratio(r), over = rr > state.cible / 100;
-      h += '<button class="card recipe" data-act="edit" data-id="' + esc(r.id) + '">' +
+      h += '<div class="rc" data-id="' + esc(r.id) + '"><button class="card recipe" data-act="edit" data-id="' + esc(r.id) + '">' +
         '<div class="recipe-head"><h3>' + esc(r.nom) + '</h3><span class="price">' + eur(r.prix) + "</span></div>" +
         '<div class="chips">' + (r.statut === "a_verifier" ? '<span class="chip check">À vérifier</span>' : "") + chipsFor(r) + "</div>" +
-        '<div class="meta"><span class="num">Fiche ' + String(idx + 1).padStart(2, "0") + '</span><span>Coût portion <span class="num">' + eur(cout(r)) + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + pct(rr) + "</span></div>" +
-        "</button>";
+        '<div class="meta"><span class="num">Fiche ' + String(idx + 1).padStart(2, "0") + '</span><span>Coût portion <span class="num">' + eur(cout(r)) + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + pct(rr) + "</span></div></button>" +
+        '<button class="more" data-act="more" aria-expanded="false" aria-label="Options : ' + esc(r.nom) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>' +
+        (arriveId === r.id ? skeleton() : "") + "</div>";
     });
     h += "</div>";
     return h;
@@ -283,14 +415,15 @@
     h += '<p class="small muted">Le trait noir marque le coût matière visé.</p></div>';
 
     h += '<div class="card"><div class="row" style="justify-content:space-between"><p class="label">Prix des ingrédients utilisés</p>' +
-         '<label class="btn" for="invoice-photo">Photo de facture</label><input id="invoice-photo" type="file" accept="image/*" hidden></div>';
+         photoButton("facture", "invoice-photo", "Photo de facture") + "</div>";
+    if (loading && loading.kind === "facture") h += skeleton();
     if (pendingInvoice) {
-      h += '<div class="confirm"><b>Facture lue (simulation) : confirme chaque prix</b>';
+      h += '<div class="rc"><div class="confirm"><b>Facture lue (simulation) : confirme chaque prix</b>';
       pendingInvoice.forEach(function (p, i) {
         var g = ing(p.id);
         h += '<label class="inv-line" for="inv-' + i + '"><input type="checkbox" id="inv-' + i + '" data-act="inv" data-i="' + i + '"' + (p.ok ? " checked" : "") + "><span>" + esc(g.nom) + '</span><span class="num small">' + eur(g.prix) + " → " + eur(p.prix) + " / " + esc(g.unite) + "</span></label>";
       });
-      h += '<div class="row"><button class="btn primary" data-act="inv-apply">Appliquer les prix cochés</button><button class="btn" data-act="inv-cancel">Annuler</button></div></div>';
+      h += '<div class="row"><button class="btn primary" data-act="inv-apply">Appliquer les prix cochés</button><button class="btn" data-act="inv-cancel">Annuler</button></div></div>' + (arriveId === "facture" ? skeleton() : "") + "</div>";
     }
     var used = uniq([].concat.apply([], state.recettes.map(function (r) { return r.lignes.map(function (l) { return l.ing; }); })));
     h += '<details><summary>Voir et modifier les ' + state.ingredients.filter(function (g) { return used.indexOf(g.id) >= 0; }).length + ' prix</summary><div style="overflow-x:auto"><table class="ing-table"><thead><tr><th>Ingrédient</th><th class="r">Prix</th><th>Unité</th></tr></thead><tbody>';
@@ -357,7 +490,7 @@
     h += '</div><div class="meta"><span>Coût matière <span class="num">' + eur(cout(r)) + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + pct(rr) + '</span><span>Prix minimum pour tenir ' + state.cible + ' % : <span class="num">' + eur(conseille(r)) + "</span></span></div></div>";
 
     h += '<div class="row" style="justify-content:space-between"><button class="btn primary" data-act="save"' + (r.nom.trim() && r.lignes.length ? "" : " disabled") + ">Enregistrer la fiche</button>";
-    if (!r._new) h += draftConfirmDelete ? '<span class="row"><button class="btn danger" data-act="del-yes">Oui, supprimer</button><button class="btn" data-act="del-no">Annuler</button></span>' : '<button class="btn danger" data-act="del">Supprimer</button>';
+    if (!r._new) h += draftConfirmDelete ? '<span class="row"><button class="btn danger" data-act="del-yes">Oui, supprimer</button><button class="btn" data-act="del-no">Annuler</button></span>' : holdButton("btn danger", 'data-id="' + esc(r.id) + '"');
     h += "</div></div></div>";
     var root = document.getElementById("sheet-root");
     var active = document.activeElement && document.activeElement.id;
@@ -377,7 +510,15 @@
     var b = e.target.closest("[data-act]"); if (!b) return;
     var act = b.dataset.act;
     if (act === "new") openEditor(null);
-    if (act === "edit") openEditor(b.dataset.id);
+    if (act === "edit") { closeMenu(); openEditor(b.dataset.id); }
+    if (act === "more") openMenu(b);
+    if (act === "dup") {
+      var at = -1; state.recettes.forEach(function (x, k) { if (x.id === b.dataset.id) at = k; });
+      var copy = JSON.parse(JSON.stringify(state.recettes[at])); copy.id = "r" + Date.now(); copy.nom += " (copie)"; copy.noms = {};
+      state.recettes.splice(at + 1, 0, copy); touch(); render(); toast("Recette dupliquée");
+    }
+    if (act === "search") { if (!searchOpen) setSearch(true); else document.getElementById("search").focus(); }
+    if (act === "search-close") setSearch(false);
     if (act === "lang") { state.lang = b.dataset.lang; save(); render(); }
     if (act === "inv-apply") {
       var n = 0;
@@ -390,6 +531,7 @@
     if (act === "reset-yes") { state = SAMPLE(); confirmReset = false; pendingInvoice = null; save(); render(); toast("Données d'exemple rétablies"); }
   });
 
+  document.getElementById("view").addEventListener("input", function (e) { if (e.target.id === "search") { query = e.target.value; filterList(); } });
   document.getElementById("view").addEventListener("change", function (e) {
     var el = e.target;
     if (el.dataset.act === "pick") {
@@ -404,11 +546,18 @@
       var r = { id: "r" + Date.now(), nom: "Salade de chèvre chaud, miel et noisettes", noms: {}, prix: 14,
         lignes: [L("salade", 0.08), L("chevre", 0.08), L("pain", 0.04), L("miel", 0.01), L("noisettes", 0.015), L("huile_olive", 0.015), L("vinaigre", 0.005), L("moutarde", 0.003)],
         traces: [], tracesNote: "", variante: { fr: "Sans noisettes", en: "", de: "", it: "", retire: ["fruits_coque"] }, statut: "a_verifier" };
-      state.recettes.unshift(r); touch(); render(); openEditor(r.id); toast("Recette pré-remplie : à vérifier");
+      query = ""; searchOpen = false;
+      startLoad("carte", function () {
+        state.recettes.unshift(r); touch(); arriveId = r.id; render(); arriveId = null; toast("Recette pré-remplie : à vérifier");
+        // On laisse voir la carte arriver, puis on ouvre la fiche si l'utilisateur n'a rien fait d'autre
+        setTimeout(function () { if (tab === "recettes" && !draft && !searchOpen && !document.querySelector(".menu") && state.recettes[0] === r) openEditor(r.id); }, 1000);
+      });
     }
     if (el.id === "invoice-photo" && el.files && el.files.length) {
-      pendingInvoice = [{ id: "saumon", prix: 32.00, ok: true }, { id: "beurre", prix: 12.80, ok: true }, { id: "creme", prix: 5.40, ok: true }];
-      render();
+      startLoad("facture", function () {
+        pendingInvoice = [{ id: "saumon", prix: 32.00, ok: true }, { id: "beurre", prix: 12.80, ok: true }, { id: "creme", prix: 5.40, ok: true }];
+        arriveId = "facture"; render(); arriveId = null;
+      });;
     }
   });
 
@@ -438,9 +587,8 @@
       if (i >= 0) state.recettes[i] = clean; else state.recettes.unshift(clean);
       touch(); closeEditor(); render(); toast("Fiche enregistrée");
     }
-    if (act === "del") { draftConfirmDelete = true; renderSheet(); }
     if (act === "del-no") { draftConfirmDelete = false; renderSheet(); }
-    if (act === "del-yes") { state.recettes = state.recettes.filter(function (x) { return x.id !== draft.id; }); touch(); closeEditor(); render(); toast("Recette supprimée"); }
+    if (act === "del-yes") removeRecipe(draft.id);
   });
   sheetRoot.addEventListener("input", function (e) {
     if (!draft) return;
@@ -486,6 +634,7 @@
 
   save();
   render();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { movePill.resizing = true; movePill(); movePill.resizing = false; });
 })();
 </script>
 
