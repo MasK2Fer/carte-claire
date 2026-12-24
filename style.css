@@ -383,6 +383,20 @@ body.locked .wrap, body.locked .tabs { display: none; }
 .couleur { display: flex; align-items: center; gap: var(--space-xs); color: var(--color-ink); cursor: pointer; }
 input[type="color"] { flex: none; width: 48px; height: 48px; padding: 3px; border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); background: var(--color-sheet); cursor: pointer; }
 
+/* Sous-onglets des fiches, pertes par ligne, rappel de sauvegarde */
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: var(--rule-hair) solid var(--color-ink); background: var(--color-sheet); }
+.seg button { appearance: none; min-height: 48px; padding: var(--space-xs) var(--space-2xs); border: 0; background: transparent; color: var(--color-ink); font: 500 var(--text-md)/1.2 var(--font-display); cursor: pointer; }
+.seg button + button { border-left: var(--rule-hair) solid var(--color-ink); }
+.seg button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-sheet); }
+.seg button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; position: relative; z-index: var(--z-base); }
+.line { display: flex; flex-direction: column; gap: var(--space-2xs); padding-block: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.line-sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); font-size: var(--text-sm); color: var(--color-muted); }
+.line-sub input[type="number"] { width: 72px; }
+.line-sub .detail { margin-left: auto; text-align: right; color: var(--color-ink-2); }
+.grid2.serre { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.rappel { background: var(--color-warn-soft); color: var(--color-warn); }
+.rappel .btn { color: var(--color-ink); }
+
 /* Impression du tableau des allergènes : A4 paysage, clair, sans les menus */
 .print-only { display: none; }
 @media print {

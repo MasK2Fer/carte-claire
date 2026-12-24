@@ -8,6 +8,10 @@ Maquette cliquable d'une appli pour restaurateurs : une fiche recette saisie une
 
 La carte client ne reçoit que les plats, leurs prix de vente et leurs allergènes : aucun ingrédient, coût ou marge.
 
+- **Ingrédients** : création et modification, prix calculé depuis l'achat (ex. 90 € pour 3 kg), perte habituelle en %, allergènes à cocher ou à confirmer absents.
+- **Pertes** : on saisit la quantité servie ; quantité à acheter = quantité servie ÷ (1 − perte). Modifiable ligne par ligne.
+- **Préparations maison** (sauces, fonds, pâtes) : utilisées comme un ingrédient ; coût, allergènes et traces suivent dans les plats, même sur plusieurs niveaux.
+- **Sauvegarde** : un fichier JSON à garder ou à restaurer sur un autre appareil. Un fichier incomplet est refusé, pour ne jamais perdre un allergène en silence.
 - Données d'exemple ; les prix des ingrédients sont fictifs.
 - L'import photo, le scan de code-barres et la lecture de facture sont simulés.
 - Le code d'accès est une démonstration, pas une vraie protection : la vraie version aura des comptes avec mot de passe.
