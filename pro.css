@@ -173,6 +173,7 @@ details summary:hover { text-decoration: none; color: var(--color-ink); }
 @keyframes monte { from { transform: translateY(48px); opacity: 0; } }
 
 /* Accès */
+body.pro.locked { padding-bottom: 0; }
 .gate-card { max-width: 340px; padding: 0; border: 0; gap: 18px; }
 .gate-mark { width: 52px; height: 52px; border-radius: 13px; }
 
