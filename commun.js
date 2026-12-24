@@ -59,9 +59,10 @@
   function carteHTML(data, lang, sel) {
     var u = UI[lang] || UI.fr;
     var sep = lang === "fr" ? " : " : ": ";
-    var h = '<header class="menu-head"><h3 class="menu-resto">' + esc(data.resto) + '</h3><div class="langs" role="group" aria-label="Langue / Language">';
+    var th = nettoyer(data.theme) || {};
+    var h = '<header class="menu-head">' + (th.logo ? '<img class="menu-logo" src="' + th.logo + '" alt="">' : "") + '<h3 class="menu-resto">' + esc(data.resto) + '</h3><div class="langs" role="group" aria-label="Langue / Language">';
     LANGS.forEach(function (l) { h += '<button class="lang" data-act="lang" data-lang="' + l + '" aria-pressed="' + (l === lang) + '">' + l.toUpperCase() + "</button>"; });
-    h += "</div></header>";
+    h += "</div>" + (th.phrase ? '<p class="menu-phrase">' + esc(th.phrase) + "</p>" : "") + "</header>";
     h += '<p class="menu-q">' + esc(u.choose) + '</p><div class="allergen-pick">';
     ALLERGENES.forEach(function (a) {
       h += '<label class="toggle"><input type="checkbox" data-act="pick" id="pick-' + a.c + '" value="' + a.c + '"' + (sel.indexOf(a.c) >= 0 ? " checked" : "") + '><span><b class="n">' + a.n + "</b>" + ico(a.c) + esc(aName(a.c, lang)) + "</span></label>";
@@ -110,11 +111,75 @@
       });
     });
   }
+  // ---------- Carte aux couleurs du restaurant ----------
+  // theme = { fond, accent, police, logo, phrase } ; null = style Carte Claire
+  var POLICES = {
+    moderne: { nom: "Moderne", css: '"Hanken Grotesk", ui-sans-serif, system-ui, sans-serif' },
+    classique: { nom: "Classique", css: '"Newsreader", ui-serif, Georgia, serif' },
+    elegante: { nom: "Élégante", css: '"Cormorant Garamond", ui-serif, Georgia, serif' },
+    bistrot: { nom: "Bistrot", css: '"Oswald", "Arial Narrow", sans-serif' }
+  };
+  function hexOk(s) { return typeof s === "string" && /^#[0-9a-f]{6}$/i.test(s); }
+  function rgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
+  function hex(a) { return "#" + a.map(function (v) { return ("0" + Math.round(v).toString(16)).slice(-2); }).join(""); }
+  function mix(a, b, t) { var x = rgb(a), y = rgb(b); return hex(x.map(function (v, i) { return v + (y[i] - v) * t; })); }
+  function lum(h) { var p = rgb(h).map(function (v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]; }
+  function contraste(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  // Rapproche une couleur du noir ou du blanc jusqu'à ce qu'elle se lise sur le fond
+  function lisible(col, fond, min) {
+    var vers = contraste("#000000", fond) >= contraste("#ffffff", fond) ? "#000000" : "#ffffff", t = 0, r = col;
+    while (contraste(r, fond) < min && t < 1) { t += 0.05; r = mix(col, vers, Math.min(t, 1)); }
+    return r;
+  }
+  function nettoyer(t) {
+    if (!t || !hexOk(t.fond) || !hexOk(t.accent)) return null;
+    return { fond: t.fond.toLowerCase(), accent: t.accent.toLowerCase(), police: POLICES[t.police] ? t.police : "moderne",
+      logo: typeof t.logo === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(t.logo) ? t.logo : "",
+      phrase: String(t.phrase || "").slice(0, 60) };
+  }
+  function couleurs(t) {
+    var f = t.fond, sombre = contraste("#ffffff", f) > contraste("#000000", f);
+    var encre = lisible(sombre ? "#f4f1ea" : "#14181c", f, 7), accent = lisible(t.accent, f, 4.5);
+    var p2 = mix(f, encre, 0.08);
+    // Les textes discrets et les alertes d'allergènes restent lisibles, quel que soit le fond choisi
+    return {
+      "--color-sheet": f, "--color-paper": mix(f, encre, 0.06), "--color-paper-2": p2, "--color-paper-3": mix(f, encre, 0.16),
+      "--color-ink": encre, "--color-ink-2": lisible(mix(encre, f, 0.08), f, 7), "--color-muted": lisible(mix(encre, f, 0.35), f, 4.5),
+      "--color-rule": mix(f, encre, 0.22), "--color-rule-2": accent, "--color-accent": accent,
+      "--color-accent-ink": contraste("#ffffff", accent) >= contraste("#000000", accent) ? "#ffffff" : "#000000", "--color-focus": accent,
+      "--color-warn": lisible("#8a5300", f, 4.5), "--color-error": lisible("#b3261e", f, 4.5), "--color-success-ink": lisible("#1f6b43", f, 4.5),
+      "--font-display": POLICES[t.police].css, "--menu-font": POLICES[t.police].css
+    };
+  }
+  var VARS = Object.keys(couleurs({ fond: "#ffffff", accent: "#000000", police: "moderne" }));
+  function habiller(el, theme) {
+    var t = nettoyer(theme), v = t ? couleurs(t) : null;
+    VARS.forEach(function (k) { if (v) el.style.setProperty(k, v[k]); else el.style.removeProperty(k); });
+    el.classList.toggle("habillee", !!t);
+    if (t) el.setAttribute("data-police", t.police); else el.removeAttribute("data-police");
+    return v;
+  }
+  // Lien de démonstration : le nom et le style voyagent dans l'adresse (après le #, donc jamais envoyés au serveur).
+  // Le logo est trop lourd pour un QR code : il ne s'affiche que sur l'appareil où il a été ajouté.
+  function lienStyle(data) {
+    var t = nettoyer(data.theme), o = { r: String(data.resto || "").slice(0, 60) };
+    if (t) { o.f = t.fond.slice(1); o.a = t.accent.slice(1); o.p = t.police; if (t.phrase) o.s = t.phrase; }
+    if (!t && data.resto === EXEMPLE.resto) return "";
+    return "#m=" + btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function lireLien(hash) {
+    try {
+      var m = /^#m=([\w-]+)$/.exec(hash || ""); if (!m) return null;
+      var o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")))));
+      return { resto: String(o.r || EXEMPLE.resto).slice(0, 60), theme: nettoyer({ fond: "#" + o.f, accent: "#" + o.a, police: o.p, phrase: o.s }) };
+    } catch (e) { return null; }
+  }
+
   function lireCarte() { try { var d = JSON.parse(localStorage.getItem(CARTE_KEY) || "null"); if (d) completer(d.plats); return d; } catch (e) { return null; } }
   function ecrireCarte(data) { try { localStorage.setItem(CARTE_KEY, JSON.stringify(data)); } catch (e) {} }
 
   // Carte d'exemple : plats, prix de vente et allergènes seulement
   var EXEMPLE = {"resto":"Le Bistrot d'exemple","lang":"fr","plats":[{"nom":"Velouté de champignons","noms":{"en":"Mushroom velouté","de":"Champignon-Cremesuppe","it":"Vellutata di funghi","es":"Crema de champiñones"},"prix":9,"contient":["lait","celeri"],"traces":[],"variante":{"fr":"Sans crème ni beurre, cuit à l'huile d'olive","en":"Without cream or butter, cooked in olive oil","de":"Ohne Sahne und Butter, mit Olivenöl gekocht","it":"Senza panna né burro, cotto con olio d'oliva","es":"Sin nata ni mantequilla, cocinado con aceite de oliva","retire":["lait"]}},{"nom":"Moules marinières, frites","noms":{"en":"Mussels marinière with fries","de":"Miesmuscheln Marinière mit Pommes","it":"Cozze alla marinara con patatine","es":"Mejillones a la marinera con patatas fritas"},"prix":17,"contient":["lait","sulfites","mollusques"],"traces":["gluten","poissons"],"variante":{"fr":"","en":"","de":"","it":"","es":"","retire":[]}},{"nom":"Saumon, beurre blanc, légumes de saison","noms":{"en":"Salmon, beurre blanc, seasonal vegetables","de":"Lachs, Beurre blanc, Saisongemüse","it":"Salmone, beurre blanc, verdure di stagione","es":"Salmón, beurre blanc, verduras de temporada"},"prix":22,"contient":["poissons","lait","sulfites"],"traces":[],"variante":{"fr":"Sans beurre blanc, avec un filet d'huile d'olive","en":"Without beurre blanc, with a drizzle of olive oil","de":"Ohne Beurre blanc, mit etwas Olivenöl","it":"Senza beurre blanc, con un filo d'olio d'oliva","es":"Sin beurre blanc, con un chorrito de aceite de oliva","retire":["lait","sulfites"]}},{"nom":"Tagliatelles au pesto maison","noms":{"en":"Tagliatelle with homemade pesto","de":"Tagliatelle mit hausgemachtem Pesto","it":"Tagliatelle al pesto della casa","es":"Tagliatelle al pesto casero"},"prix":15,"contient":["gluten","lait","fruits_coque"],"traces":[],"variante":{"fr":"Pesto sans noisettes","en":"Pesto without hazelnuts","de":"Pesto ohne Haselnüsse","it":"Pesto senza nocciole","es":"Pesto sin avellanas","retire":["fruits_coque"]}},{"nom":"Moelleux au chocolat","noms":{"en":"Chocolate fondant","de":"Schokoladen-Fondant","it":"Tortino al cioccolato","es":"Coulant de chocolate"},"prix":8,"contient":["gluten","oeufs","soja","lait"],"traces":["fruits_coque"],"variante":{"fr":"","en":"","de":"","it":"","es":"","retire":[]}}]};
 
-  window.CC = { ico: ico, completer: completer, EXEMPLE: EXEMPLE, ALLERGENES: ALLERGENES, A: A, UI: UI, LANGS: LANGS, esc: esc, eur: eur, aName: aName, carteHTML: carteHTML, lireCarte: lireCarte, ecrireCarte: ecrireCarte };
+  window.CC = { POLICES: POLICES, nettoyer: nettoyer, couleurs: couleurs, contraste: contraste, habiller: habiller, lienStyle: lienStyle, lireLien: lireLien, ico: ico, completer: completer, EXEMPLE: EXEMPLE, ALLERGENES: ALLERGENES, A: A, UI: UI, LANGS: LANGS, esc: esc, eur: eur, aName: aName, carteHTML: carteHTML, lireCarte: lireCarte, ecrireCarte: ecrireCarte };
 })();

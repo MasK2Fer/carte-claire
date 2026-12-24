@@ -7,18 +7,27 @@
 <meta name="theme-color" content="#C8CED5">
 <meta name="description" content="La carte du restaurant avec ses allergènes, en 5 langues : cochez votre allergie, la carte fait le tri.">
 <title>Notre carte · Carte Claire</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body class="app">
 <main class="client-page">
   <div class="phone" id="carte" aria-live="polite"></div>
+  <p class="foot" id="exemple" hidden>Plats, prix et allergènes d’exemple, pour montrer le style de la carte.</p>
   <p class="foot">Carte des allergènes réalisée avec Carte Claire · maquette</p>
 </main>
-<script src="commun.js?v=3"></script>
+<script src="commun.js?v=4"></script>
 <script>
 (function () {
   "use strict";
   var data = CC.lireCarte() || CC.EXEMPLE;
+  // Ouverte par le QR code sur un autre téléphone : style du restaurant, plats d'exemple
+  var lien = CC.lireLien(location.hash);
+  if (lien && lien.resto !== data.resto) {
+    data = Object.assign({}, CC.EXEMPLE, lien);
+    document.getElementById("exemple").hidden = false;
+  }
+  var v = CC.habiller(document.documentElement, data.theme);
+  if (v) document.querySelector('meta[name="theme-color"]').content = v["--color-sheet"];
   var lang = data.lang || "fr";
   try { var nav = (navigator.language || "").slice(0, 2).toLowerCase(); if (CC.LANGS.indexOf(nav) >= 0) lang = nav; } catch (e) {}
   var sel = []; // reste en mémoire : jamais enregistré

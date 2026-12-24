@@ -9,7 +9,7 @@
 <title>Carte Claire</title>
 <link rel="preload" href="fonts/hanken-grotesk-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body class="site-page">
 <header class="container bar">
@@ -97,7 +97,7 @@
     </div>
   </div>
 </footer>
-<script src="commun.js?v=3"></script>
+<script src="commun.js?v=4"></script>
 <script>
 (function () {
   "use strict";
@@ -106,6 +106,7 @@
   var box = document.getElementById("carte");
   function render(focusId) {
     box.setAttribute("lang", lang);
+    CC.habiller(box, data.theme);
     box.innerHTML = CC.carteHTML(data, lang, sel);
     if (focusId) { var el = document.getElementById(focusId); if (el) el.focus(); }
   }

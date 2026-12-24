@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#C8CED5">
 <meta name="description" content="Espace restaurateur de la maquette Carte Claire : recettes, tableau des allergènes, carte client et marges.">
 <title>Carte Claire · Restaurateur</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body class="locked app pro">
 <div class="gate" id="gate">
@@ -44,7 +44,7 @@
 <div id="toast-root"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="commun.js?v=3"></script>
+<script src="commun.js?v=4"></script>
 <script>
 (function () {
   "use strict";
@@ -306,7 +306,7 @@
     var v = document.getElementById("view");
     if (tab === "recettes") { v.innerHTML = vRecettes(); filterList(); }
     if (tab === "allergenes") v.innerHTML = vAllergenes();
-    if (tab === "carte") { v.innerHTML = vCarte(); drawQR(); }
+    if (tab === "carte") { v.innerHTML = vCarte(); CC.habiller(document.getElementById("apercu"), state.theme); drawQR(); }
     if (tab === "marges") v.innerHTML = vMarges();
   }
 
@@ -370,6 +370,7 @@
   function snapshot() {
     return {
       resto: state.resto,
+      theme: state.theme || null,
       lang: state.lang || "fr",
       maj: state.maj,
       plats: state.recettes.map(function (r) {
@@ -379,22 +380,74 @@
     };
   }
 
+  // Ambiances toutes prêtes : un point de départ, à ajuster
+  var AMBIANCES = [
+    { id: "defaut", nom: "Carte Claire", fond: "#e7ebef", accent: "#9b0f63" },
+    { id: "mer", nom: "Bord de mer", fond: "#f3f8fa", accent: "#0f5c7a", police: "elegante" },
+    { id: "brasserie", nom: "Brasserie", fond: "#fbf1df", accent: "#8e1b1b", police: "bistrot" },
+    { id: "reception", nom: "Réception", fond: "#fbf5f3", accent: "#86604f", police: "elegante" },
+    { id: "potager", nom: "Potager", fond: "#f1f5e8", accent: "#3f6b2a", police: "moderne" },
+    { id: "soir", nom: "Soir", fond: "#14181f", accent: "#d9b36c", police: "classique" }
+  ];
+  var DEPART = { fond: "#ffffff", accent: "#9b0f63", police: "moderne", logo: "", phrase: "" };
+  var styleOuvert = false;
+  function theme() { return CC.nettoyer(state.theme); }
+  function vStyle() {
+    var t = theme(), f = t || DEPART;
+    var h = '<div class="card style-card"><p class="label" id="amb-titre">Aux couleurs du restaurant</p><div class="ambiances" role="group" aria-labelledby="amb-titre">';
+    AMBIANCES.forEach(function (a) {
+      var on = a.id === "defaut" ? !t : !!t && t.fond === a.fond && t.accent === a.accent && t.police === a.police;
+      h += '<button class="ambiance" id="amb-' + a.id + '" data-act="ambiance" data-id="' + a.id + '" aria-pressed="' + on + '"><span class="apercu" style="background:' + a.fond + ";color:" + a.accent + (a.police ? ";font-family:" + esc(CC.POLICES[a.police].css) : "") + '" aria-hidden="true">Aa<i></i></span>' + esc(a.nom) + "</button>";
+    });
+    h += '</div><details id="style-details"' + (styleOuvert ? " open" : "") + '><summary>Personnaliser</summary><div class="style-form">';
+    h += '<div class="couleurs"><label class="couleur" for="st-fond"><input type="color" id="st-fond" data-style="fond" value="' + f.fond + '">Fond</label><label class="couleur" for="st-accent"><input type="color" id="st-accent" data-style="accent" value="' + f.accent + '">Couleur principale</label></div>';
+    h += '<p class="small muted">Les textes et les alertes d’allergènes s’ajustent au fond pour rester lisibles.</p>';
+    h += '<div class="field"><label class="label" for="st-police">Police des titres et des plats</label><select id="st-police" data-style="police">';
+    Object.keys(CC.POLICES).forEach(function (k) { h += '<option value="' + k + '"' + (k === f.police ? " selected" : "") + ">" + esc(CC.POLICES[k].nom) + "</option>"; });
+    h += '</select></div><div class="field"><label class="label" for="st-phrase">Phrase d’accueil</label><input type="text" id="st-phrase" data-style="phrase" maxlength="60" value="' + esc(f.phrase) + '" placeholder="Ex. Cuisine de saison, face à la mer"></div>';
+    h += '<div class="row"><label class="btn" for="st-logo">' + (f.logo ? "Changer le logo" : "Ajouter un logo") + '</label><input id="st-logo" type="file" accept="image/*" hidden>' + (f.logo ? '<button class="btn ghost" data-act="logo-off">Retirer le logo</button>' : "") + "</div>";
+    h += '<p class="small muted">Le nom du restaurant se change tout en haut de l’écran.</p></div></details></div>';
+    return h;
+  }
+
   function vCarte() {
     var lang = state.lang || "fr";
     var h = '<h2>Carte client</h2><p class="small muted">Aperçu de ce que voit le client après avoir scanné le QR code. Il ne voit que la carte : ni recettes, ni coûts, ni marges.</p>';
-    h += '<div class="client-layout"><div class="phone" lang="' + lang + '">' + CC.carteHTML(snapshot(), lang, clientSel) + "</div>";
-    h += '<div class="qr-box"><div id="qr" aria-label="QR code de la carte client"></div><p class="small muted">QR code à poser sur les tables.</p><a class="btn" href="carte.html">Ouvrir la carte client</a></div>';
+    h += vStyle();
+    h += '<div class="client-layout"><div class="phone" id="apercu" lang="' + lang + '">' + CC.carteHTML(snapshot(), lang, clientSel) + "</div>";
+    h += '<div class="qr-box"><div id="qr" aria-label="QR code de la carte client"></div><p class="small muted">Sur un autre téléphone, la maquette montre le nom et le style du restaurant avec les plats d’exemple. Le logo et tes plats restent sur cet appareil.</p><a class="btn" href="carte.html">Ouvrir la carte client</a><button class="btn" data-act="lien">Copier le lien</button></div>';
     h += "</div>";
     return h;
   }
 
+  function lienCarte() { return new URL("carte.html", location.href).href + CC.lienStyle(snapshot()); }
   function drawQR() {
     var box = document.getElementById("qr");
     if (!box) return;
+    box.innerHTML = "";
     try {
-      var url = new URL("carte.html", location.href).href;
-      new QRCode(box, { text: url, width: 160, height: 160, colorDark: "#111111", colorLight: "#FFFFFF" });
+      new QRCode(box, { text: lienCarte(), width: 200, height: 200, colorDark: "#111111", colorLight: "#FFFFFF", correctLevel: QRCode.CorrectLevel.L });
     } catch (e) { box.innerHTML = '<p class="small muted" style="line-height:1.4">QR code indisponible ici.</p>'; }
+  }
+  // Pendant un réglage, seul l'aperçu change : le champ en cours garde la main
+  function majApercu() {
+    var el = document.getElementById("apercu"); if (!el) return;
+    el.innerHTML = CC.carteHTML(snapshot(), state.lang || "fr", clientSel); CC.habiller(el, state.theme);
+  }
+  function setTheme(champ, valeur) {
+    var t = theme() || Object.assign({}, DEPART); t[champ] = valeur; state.theme = CC.nettoyer(t); save();
+  }
+  function lireLogo(file) {
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      var w = img.naturalWidth || 320, h = img.naturalHeight || 160, k = Math.min(1, 360 / w, 180 / h), cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      setTheme("logo", cv.toDataURL("image/png")); render(); toast("Logo ajouté");
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); toast("Image illisible : essaie en PNG ou JPG"); };
+    img.src = url;
   }
 
   function vMarges() {
@@ -509,7 +562,8 @@
     var b = e.target.closest(".tab"); if (!b) return;
     tab = b.dataset.tab; confirmReset = false; render(); window.scrollTo(0, 0);
   });
-  document.getElementById("resto").addEventListener("input", function (e) { state.resto = e.target.value; save(); });
+  document.getElementById("resto").addEventListener("input", function (e) { state.resto = e.target.value; save(); majApercu(); });
+  document.getElementById("resto").addEventListener("change", drawQR);
 
   document.getElementById("view").addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]"); if (!b) return;
@@ -526,6 +580,18 @@
     if (act === "search-close") setSearch(false);
     if (act === "lang") { state.lang = b.dataset.lang; save(); render(); }
     if (act === "print") window.print();
+    if (act === "ambiance") {
+      var am = AMBIANCES.filter(function (x) { return x.id === b.dataset.id; })[0], av = theme() || CC.nettoyer(state.themeAvant) || {}, bande = document.querySelector(".ambiances").scrollLeft;
+      // Le logo et la phrase restent quand on change d'ambiance ; « Carte Claire » les met de côté
+      if (theme()) state.themeAvant = theme();
+      state.theme = am.id === "defaut" ? null : { fond: am.fond, accent: am.accent, police: am.police, logo: av.logo || "", phrase: av.phrase || "" };
+      save(); render(); document.querySelector(".ambiances").scrollLeft = bande; document.getElementById(b.id).focus({ preventScroll: true });
+    }
+    if (act === "logo-off") { setTheme("logo", ""); render(); }
+    if (act === "lien") {
+      var ko = function () { toast("Copie impossible ici : utilise le QR code"); };
+      try { navigator.clipboard.writeText(lienCarte()).then(function () { toast("Lien copié"); }, ko); } catch (err) { ko(); }
+    }
     if (act === "inv-apply") {
       var n = 0;
       pendingInvoice.forEach(function (p) { if (p.ok) { ing(p.id).prix = p.prix; n++; } });
@@ -537,7 +603,8 @@
     if (act === "reset-yes") { state = SAMPLE(); confirmReset = false; pendingInvoice = null; save(); render(); toast("Données d'exemple rétablies"); }
   });
 
-  document.getElementById("view").addEventListener("input", function (e) { if (e.target.id === "search") { query = e.target.value; filterList(); } });
+  document.getElementById("view").addEventListener("toggle", function (e) { if (e.target.id === "style-details") styleOuvert = e.target.open; }, true);
+  document.getElementById("view").addEventListener("input", function (e) { if (e.target.dataset.style) { setTheme(e.target.dataset.style, e.target.value); majApercu(); } if (e.target.id === "search") { query = e.target.value; filterList(); } });
   document.getElementById("view").addEventListener("change", function (e) {
     var el = e.target;
     if (el.dataset.act === "pick") {
@@ -547,6 +614,11 @@
     }
     if (el.dataset.act === "inv") { pendingInvoice[+el.dataset.i].ok = el.checked; }
     if (el.dataset.act === "prix") { var g = ing(el.dataset.id), p = parseFloat(el.value); if (g && p >= 0) { g.prix = p; touch(); render(); } }
+    if (el.dataset.style) {
+      drawQR(); var tt = theme();
+      AMBIANCES.forEach(function (x) { document.getElementById("amb-" + x.id).setAttribute("aria-pressed", String(x.id !== "defaut" && tt.fond === x.fond && tt.accent === x.accent && tt.police === x.police)); });
+    }
+    if (el.id === "st-logo" && el.files && el.files.length) lireLogo(el.files[0]);
     if (el.id === "cible") { var c = parseFloat(el.value); if (c > 0 && c < 100) { state.cible = c; save(); render(); } }
     if (el.id === "import-photo" && el.files && el.files.length) {
       var r = { id: "r" + Date.now(), nom: "Salade de chèvre chaud, miel et noisettes", noms: {}, prix: 14,

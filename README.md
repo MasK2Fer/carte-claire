@@ -13,3 +13,4 @@ La carte client ne reçoit que les plats, leurs prix de vente et leurs allergèn
 - Le code d'accès est une démonstration, pas une vraie protection : la vraie version aura des comptes avec mot de passe.
 - Chaque visiteur garde ses saisies dans son propre navigateur : rien n'est envoyé ni partagé.
 - Pictogrammes des allergènes : [menuella/food-safety](https://github.com/menuella/food-safety) (licence MIT, texte dans `commun.js`).
+- Carte aux couleurs du restaurant (ambiances, couleurs, police, logo, phrase d'accueil) : le QR code et le lien transportent le nom et le style, pas le logo ni les plats.
