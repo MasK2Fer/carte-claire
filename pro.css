@@ -152,6 +152,10 @@ details summary:hover { text-decoration: none; color: var(--color-ink); }
 #qr { padding: 0; }
 
 body:has(.bilan-service) .toast { bottom: calc(var(--bar-h) + 92px + env(safe-area-inset-bottom, 0px)); }
+/* Nouvelle version : une pastille en haut, jamais sur les boutons du service */
+.maj { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; z-index: var(--z-toast); display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 18px; transform: translateX(-50%); border: 0; border-radius: 99px; background: var(--color-ink); color: #fff; font: 400 var(--text-sm)/1.2 var(--font-body); white-space: nowrap; cursor: pointer; box-shadow: 0 12px 32px -8px oklch(21% 0.015 255 / .4); }
+.maj b { font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
+body.locked .maj { display: none; }
 /* Décompte en direct : de grandes touches, lisibles d'un coup d'œil */
 .tete-direct { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .tete-direct .btn { flex: none; }

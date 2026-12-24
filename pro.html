@@ -20,8 +20,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <title>Carte Claire · Restaurateur</title>
-<link rel="stylesheet" href="style.css?v=12">
-<link rel="stylesheet" href="pro.css?v=12" media="screen">
+<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="pro.css?v=13" media="screen">
 </head>
 <body class="locked app pro">
 <div class="gate" id="gate">
@@ -48,6 +48,7 @@
   <footer class="pied no-print">
   <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur et mettent à jour la carte client sur ce même téléphone.</p>
   <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
+    <li><b>24 décembre 2026</b> : accès direct par lien ou QR code, et nouveautés reçues tout de suite, sans rien réinstaller.</li>
     <li><b>24 décembre 2026</b> : décompte des plats en direct dans l’onglet Service. Un plat épuisé est signalé sur la carte client, et les assiettes servies remplissent les ventes.</li>
     <li><b>24 décembre 2026</b> : carte client à ton image (logo, photo, couleurs, polices, présentation) avec aperçu en direct, et un guide pour démarrer.</li>
     <li><b>24 décembre 2026</b> : nouvel habillage plus clair, menu à gauche sur ordinateur, utilisation sans réseau et installation sur l’écran d’accueil.</li>
@@ -71,9 +72,10 @@
 
 <div id="sheet-root"></div>
 <div id="toast-root"></div>
+<button id="maj" class="maj no-print" type="button" hidden><span>Nouvelle version prête</span><b>Mettre à jour</b></button>
 
-<script src="qrcode.min.js?v=12"></script>
-<script src="commun.js?v=12"></script>
+<script src="qrcode.min.js?v=13"></script>
+<script src="commun.js?v=13"></script>
 <script>
 (function () {
   "use strict";
@@ -565,7 +567,31 @@
     if (invite) return h + '<div class="row"><button class="btn" data-act="installer">Installer Carte Claire</button></div></div>';
     return h + '<p class="small muted">Sur iPhone : touche Partager, puis « Sur l\'écran d\'accueil ». L\'appli installée démarre avec les fiches d\'exemple : sauvegarde d\'abord tes fiches, puis restaure le fichier dedans.</p></div>';
   }
-  if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+  // Mises à jour : l'appli ouverte vérifie à chaque retour dessus et toutes les 5 minutes, puis propose la nouvelle version
+  if ("serviceWorker" in navigator) {
+    var suivie = !!navigator.serviceWorker.controller, prete = false;
+    var occupe = function () { return draft || fi || fm || (document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)); };
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").then(function (reg) {
+        var voir = function () { if (document.visibilityState === "visible") reg.update().catch(function () {}); };
+        document.addEventListener("visibilitychange", voir); window.addEventListener("online", voir); setInterval(voir, 3e5);
+      }).catch(function () {});
+    });
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!suivie) { suivie = true; return; } // toute première visite : rien à annoncer
+      prete = true; document.getElementById("maj").hidden = false;
+    });
+    document.getElementById("maj").addEventListener("click", function () {
+      if (draft || fi || fm) { toast("Enregistre ou ferme ta fiche d'abord"); return; } location.reload();
+    });
+    // Appli mise de côté sans rien en cours : elle se met à jour toute seule
+    document.addEventListener("visibilitychange", function () { if (prete && document.visibilityState === "hidden" && !occupe()) location.reload(); });
+  }
+  try { // après une mise à jour, on le dit une fois
+    var ver = (document.querySelector('script[src^="commun.js"]').src.split("v=")[1] || ""), vue0 = localStorage.getItem("cc-version");
+    if (vue0 && vue0 !== ver) setTimeout(function () { toast("Carte Claire est à jour. Voir « Quoi de neuf » en bas de page."); }, 600);
+    localStorage.setItem("cc-version", ver);
+  } catch (e) {}
   function sauver() {
     var copie = JSON.parse(JSON.stringify(state)); delete copie.modifie; delete copie.sauve;
     var nom = "carte-claire-" + (plain(state.resto).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "resto") + "-" + new Date().toISOString().slice(0, 10) + ".json";

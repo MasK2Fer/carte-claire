@@ -2,9 +2,9 @@
  * hero: Stage (/) · nav: edge-aligned, the wordmark and one link · footer: colophon block · imagery: the product · signature: the guest's menu, live, filtering as an allergen is ticked
  * axes: mid/grotesk-sans/chromatic-magenta · posture: restrained · contrast: pass · fold: pass · job: try · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R5 V4 · weakest: P, the page argues by showing the menu and the table rather than claiming; kept it, the product is the argument */
-@import url("./fonts.css?v=12");
-@import url("./tokens.css?v=12");
-@import url("./base.css?v=12");
+@import url("./fonts.css?v=13");
+@import url("./tokens.css?v=13");
+@import url("./base.css?v=13");
 
 /* Couleurs propres à l'appli, et anciens noms gardés pour les styles écrits par le script de l'espace restaurateur */
 :root {

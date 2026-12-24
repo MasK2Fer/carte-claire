@@ -1,5 +1,5 @@
-/* Utilisation sans réseau. À chaque mise en ligne : augmenter V ici, et les ?v= des pages et de style.css. */
-var V = "12", CACHE = "carte-claire-v" + V, q = "?v=" + V;
+/* Utilisation sans réseau et mises à jour immédiates. À chaque mise en ligne, lancer ./publier.sh : il change V ici et les ?v= partout. */
+var V = "13", CACHE = "carte-claire-v" + V, q = "?v=" + V;
 var FICHIERS = ["./", "index.html", "pro.html", "carte.html", "manifest.webmanifest",
   "style.css" + q, "pro.css" + q, "fonts.css" + q, "tokens.css" + q, "base.css" + q, "commun.js" + q, "qrcode.min.js" + q,
   "icones/icone-180.png", "icones/icone-192.png", "icones/icone-512.png",
@@ -24,8 +24,8 @@ function garde(req, opt) { return caches.open(CACHE).then(function (c) { return 
 self.addEventListener("fetch", function (e) {
   var r = e.request;
   if (r.method !== "GET" || r.url.indexOf(self.registration.scope) !== 0) return;
-  if (r.mode === "navigate") { // la page en ligne d'abord ; la copie si le réseau manque ou traîne plus de 3 s
-    var reseau = fetch(r), copie = function () { return garde(r, { ignoreSearch: true }); };
+  if (r.mode === "navigate") { // la page en ligne d'abord, revérifiée à chaque ouverture ; la copie si le réseau manque ou traîne plus de 3 s
+    var reseau = fetch(r.url, { cache: "no-cache", credentials: "same-origin" }).then(function (x) { return x.redirected ? fetch(r) : x; }), copie = function () { return garde(r, { ignoreSearch: true }); };
     var attente = new Promise(function (ok) { setTimeout(ok, 3000); }).then(copie).then(function (c) { return c || reseau; });
     e.respondWith(Promise.race([reseau.catch(function () { return copie().then(function (c) { return c || Response.error(); }); }), attente]));
     return;
