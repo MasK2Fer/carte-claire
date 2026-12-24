@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="Carte Claire">
 <meta name="description" content="Espace restaurateur de la maquette Carte Claire : recettes, tableau des allergènes, carte client et marges.">
 <title>Carte Claire · Restaurateur</title>
-<link rel="stylesheet" href="style.css?v=9">
-<link rel="stylesheet" href="pro.css?v=9" media="screen">
+<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="pro.css?v=10" media="screen">
 </head>
 <body class="locked app pro">
 <div class="gate" id="gate">
@@ -29,6 +29,7 @@
 </div>
 <div class="wrap">
   <header class="top">
+    <img id="resto-logo" class="resto-logo" alt="" hidden>
     <div class="brand">
       <input id="resto" class="resto" type="text" aria-label="Nom du restaurant" value="">
     </div>
@@ -38,6 +39,7 @@
   <footer class="pied no-print">
   <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur et mettent à jour la carte client sur ce même téléphone.</p>
   <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
+    <li><b>24 décembre 2026</b> : carte client à ton image (logo, photo, couleurs, polices, présentation) avec aperçu en direct, et un guide pour démarrer.</li>
     <li><b>24 décembre 2026</b> : nouvel habillage plus clair, menu à gauche sur ordinateur, utilisation sans réseau et installation sur l’écran d’accueil.</li>
     <li><b>24 décembre 2026</b> : ventes par service, marge du jour et plats qui rapportent le plus.</li>
     <li><b>24 décembre 2026</b> : menus et formules, boissons avec la TVA de l’alcool, taux de TVA réglables.</li>
@@ -60,8 +62,8 @@
 <div id="sheet-root"></div>
 <div id="toast-root"></div>
 
-<script src="qrcode.min.js?v=9"></script>
-<script src="commun.js?v=9"></script>
+<script src="qrcode.min.js?v=10"></script>
+<script src="commun.js?v=10"></script>
 <script>
 (function () {
   "use strict";
@@ -196,7 +198,7 @@
   var pendingInvoice = null;
   var confirmReset = false, viderTout = false;
 
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} CC.ecrireCarte(snapshot()); }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { if (state.theme && document.getElementById("toast-root")) toast("Mémoire du navigateur pleine : ce changement n'est pas enregistré"); } CC.ecrireCarte(snapshot()); }
 
   // ---------- Outils ----------
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -419,7 +421,8 @@
     var v = document.getElementById("view");
     if (tab === "recettes") { v.innerHTML = vRecettes(); filterList(); }
     if (tab === "allergenes") v.innerHTML = vAllergenes();
-    if (tab === "carte") { v.innerHTML = vCarte(); CC.habiller(document.getElementById("apercu"), state.theme); drawQR(); }
+    couleurAppli();
+    if (tab === "carte") { var cd = v.querySelector(".apercu-cadre"), ht = cd ? cd.scrollTop : 0; v.innerHTML = vCarte(); CC.habiller(document.getElementById("apercu"), state.theme); drawQR(); v.querySelector(".apercu-cadre").scrollTop = ht; }
     if (tab === "ventes") v.innerHTML = vVentes();
     if (tab === "marges") v.innerHTML = vMarges();
   }
@@ -444,7 +447,7 @@
   function vRecettes() {
     var h = '<div class="seg" role="group" aria-label="Type de fiche">';
     Object.keys(SOUS).forEach(function (k) { h += '<button id="seg-' + k + '" data-act="sous" data-k="' + k + '" aria-pressed="' + (k === sous) + '">' + SOUS[k] + "</button>"; });
-    h += "</div>" + rappelSauvegarde();
+    h += "</div>" + rappelSauvegarde() + (sous === "plats" ? vDebut() : "");
     return h + (sous === "plats" ? vPlats() : sous === "boissons" ? vBoissons() : sous === "menus" ? vMenus() : sous === "prepas" ? vPrepas() : vIngredients());
   }
   function vFiches(liste, mot) {
@@ -648,41 +651,50 @@
 
   // Ambiances toutes prêtes : un point de départ, à ajuster
   var AMBIANCES = [
-    { id: "defaut", nom: "Carte Claire", fond: "#e7ebef", accent: "#9b0f63" },
-    { id: "mer", nom: "Bord de mer", fond: "#f3f8fa", accent: "#0f5c7a", police: "elegante" },
-    { id: "brasserie", nom: "Brasserie", fond: "#fbf1df", accent: "#8e1b1b", police: "bistrot" },
-    { id: "reception", nom: "Réception", fond: "#fbf5f3", accent: "#86604f", police: "elegante" },
-    { id: "potager", nom: "Potager", fond: "#f1f5e8", accent: "#3f6b2a", police: "moderne" },
-    { id: "soir", nom: "Soir", fond: "#14181f", accent: "#d9b36c", police: "classique" }
+    { id: "defaut", nom: "Épurée", fond: "#ffffff", accent: "#9b0f63", police: "moderne", forme: "epuree", coins: "doux", tete: "gauche" },
+    { id: "mer", nom: "Bord de mer", fond: "#f3f8fa", accent: "#0f5c7a", police: "elegante", forme: "pointilles", coins: "doux", tete: "centre" },
+    { id: "cantine", nom: "Cantine", fond: "#fff6ec", accent: "#d1431f", police: "branchee", forme: "cartes", coins: "ronds", tete: "gauche" },
+    { id: "brasserie", nom: "Brasserie", fond: "#fbf1df", accent: "#8e1b1b", police: "bistrot", forme: "pointilles", coins: "droits", tete: "centre" },
+    { id: "reception", nom: "Réception", fond: "#fbf5f3", accent: "#86604f", police: "chic", forme: "epuree", coins: "droits", tete: "centre" },
+    { id: "potager", nom: "Potager", fond: "#f1f5e8", accent: "#3f6b2a", police: "branchee", forme: "cartes", coins: "doux", tete: "gauche" },
+    { id: "ardoise", nom: "Ardoise", fond: "#23282b", accent: "#f2cf63", police: "ardoise", forme: "pointilles", coins: "doux", tete: "gauche" },
+    { id: "soir", nom: "Soir", fond: "#14181f", accent: "#d9b36c", police: "classique", forme: "epuree", coins: "doux", tete: "centre" }
   ];
-  var DEPART = { fond: "#ffffff", accent: "#9b0f63", police: "moderne", logo: "", phrase: "" };
-  var styleOuvert = false;
+  var DEPART = { fond: "#ffffff", accent: "#9b0f63", encre: "", police: "moderne", forme: "epuree", coins: "doux", tete: "gauche", taille: "normale", logo: "", photo: "", phrase: "" };
+  var FONDS = [["#ffffff", "Blanc"], ["#fbf5ea", "Crème"], ["#f3ece6", "Sable"], ["#eef3ea", "Sauge"], ["#eef4f8", "Brume"], ["#23282b", "Ardoise"], ["#14181f", "Nuit"]];
+  var ACCENTS = [["#9b0f63", "Magenta"], ["#b3261e", "Rouge"], ["#c2571a", "Terre cuite"], ["#9a6b12", "Ocre"], ["#3f6b2a", "Olive"], ["#0f6b5c", "Sapin"], ["#0f5c7a", "Bleu mer"], ["#3b3f8f", "Indigo"], ["#1d2226", "Encre"]];
+  var avant = [], apercuGrand = false; // réglages précédents, pour le bouton Annuler
   function theme() { return CC.nettoyer(state.theme); }
+  function memeAmbiance(a, t) { return t ? ["fond", "accent", "police", "forme", "coins", "tete"].every(function (k) { return t[k] === a[k]; }) && !t.encre : a.id === "defaut"; }
+  function pastilles(champ, liste, val, titre) {
+    var libre = !liste.some(function (c) { return c[0] === val; });
+    return '<div class="pastilles" role="group" aria-label="' + titre + '">' + liste.map(function (c) { return '<button class="pastille" id="pa-' + champ + "-" + c[0].slice(1) + '" data-act="st" data-k="' + champ + '" data-v="' + c[0] + '" aria-pressed="' + (c[0] === val) + '" aria-label="' + c[1] + '" title="' + c[1] + '" style="background:' + c[0] + '"></button>'; }).join("") +
+      '<label class="pastille' + (libre ? " choisie" : "") + '" title="Une autre couleur"><input type="color" id="st-' + champ + '" data-style="' + champ + '" value="' + val + '" aria-label="' + titre + ' : une autre couleur"></label></div>';
+  }
   function vStyle() {
-    var t = theme(), f = t || DEPART;
-    var h = '<div class="card style-card"><p class="label" id="amb-titre">Aux couleurs du restaurant</p><div class="ambiances" role="group" aria-labelledby="amb-titre">';
-    AMBIANCES.forEach(function (a) {
-      var on = a.id === "defaut" ? !t : !!t && t.fond === a.fond && t.accent === a.accent && t.police === a.police;
-      h += '<button class="ambiance" id="amb-' + a.id + '" data-act="ambiance" data-id="' + a.id + '" aria-pressed="' + on + '"><span class="apercu" style="background:' + a.fond + ";color:" + a.accent + (a.police ? ";font-family:" + esc(CC.POLICES[a.police].css) : "") + '" aria-hidden="true">Aa<i></i></span>' + esc(a.nom) + "</button>";
-    });
-    h += '</div><details id="style-details"' + (styleOuvert ? " open" : "") + '><summary>Personnaliser</summary><div class="style-form">';
-    h += '<div class="couleurs"><label class="couleur" for="st-fond"><input type="color" id="st-fond" data-style="fond" value="' + f.fond + '">Fond</label><label class="couleur" for="st-accent"><input type="color" id="st-accent" data-style="accent" value="' + f.accent + '">Couleur principale</label></div>';
-    h += '<p class="small muted">Les textes et les alertes d’allergènes s’ajustent au fond pour rester lisibles.</p>';
-    h += '<div class="field"><label class="label" for="st-police">Police des titres et des plats</label><select id="st-police" data-style="police">';
-    Object.keys(CC.POLICES).forEach(function (k) { h += '<option value="' + k + '"' + (k === f.police ? " selected" : "") + ">" + esc(CC.POLICES[k].nom) + "</option>"; });
-    h += '</select></div><div class="field"><label class="label" for="st-phrase">Phrase d’accueil</label><input type="text" id="st-phrase" data-style="phrase" maxlength="60" value="' + esc(f.phrase) + '" placeholder="Ex. Cuisine de saison, face à la mer"></div>';
-    h += '<div class="row"><label class="btn" for="st-logo">' + (f.logo ? "Changer le logo" : "Ajouter un logo") + '</label><input id="st-logo" type="file" accept="image/*" hidden>' + (f.logo ? '<button class="btn ghost" data-act="logo-off">Retirer le logo</button>' : "") + "</div>";
-    h += '<p class="small muted">Le nom du restaurant se change tout en haut de l’écran.</p></div></details></div>';
-    return h;
+    var t = theme(), f = t || DEPART, ic = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 3.5 2.5L16 12l4.5 4"/></svg>';
+    var bloc = function (titre, corps) { return '<div class="reglage"><h3>' + titre + "</h3>" + corps + "</div>"; };
+    var h = '<div class="card style-card" id="style-card">';
+    h += bloc("Pars de ton logo", '<div class="vignettes"><div><label class="vignette" for="st-logo">' + (f.logo ? '<img src="' + f.logo + '" alt="">Changer le logo' : ic + "Ajouter ton logo") + '</label><input id="st-logo" class="visually-hidden" type="file" accept="image/*">' + (f.logo ? '<button class="lien-btn" data-act="logo-off">Retirer</button>' : "") + '</div><div><label class="vignette" for="st-photo">' + (f.photo ? '<img class="pleine" src="' + f.photo + '" alt="">Changer la photo' : ic + "Photo d'en-tête") + '</label><input id="st-photo" class="visually-hidden" type="file" accept="image/*">' + (f.photo ? '<button class="lien-btn" data-act="photo-off">Retirer</button>' : "") + "</div></div>" +
+      (f.logo ? '<div class="row"><button class="btn" data-act="logo-couleurs">Reprendre les couleurs du logo</button></div>' : '<p class="small muted">Les couleurs de la carte se règlent toutes seules d\'après le logo.</p>'));
+    h += bloc("Ou choisis une ambiance", '<div class="ambiances" role="group" aria-label="Ambiances">' + AMBIANCES.map(function (a) {
+      return '<button class="ambiance" id="amb-' + a.id + '" data-act="ambiance" data-id="' + a.id + '" aria-pressed="' + memeAmbiance(a, t) + '"><span class="apercu" style="background:' + a.fond + ";color:" + a.accent + ";font-family:" + esc(CC.POLICES[a.police].css) + '" aria-hidden="true">Aa<i></i></span>' + esc(a.nom) + "</button>"; }).join("") + "</div>");
+    h += bloc("Couleur principale", pastilles("accent", ACCENTS, f.accent, "Couleur principale"));
+    h += bloc("Fond", pastilles("fond", FONDS, f.fond, "Fond") + '<p class="small muted">Textes et alertes d\'allergènes s\'ajustent tout seuls pour rester lisibles.</p>');
+    h += bloc("Police", '<div class="polices" role="group" aria-label="Police">' + Object.keys(CC.POLICES).map(function (k) { return '<button class="police" id="po-' + k + '" data-act="st" data-k="police" data-v="' + k + '" aria-pressed="' + (k === f.police) + '" style="font-family:' + esc(CC.POLICES[k].css) + '">' + esc(CC.POLICES[k].nom) + "</button>"; }).join("") + "</div>");
+    h += '<div class="choix-grille">' + Object.keys(CC.CHOIX).map(function (k) { var c = CC.CHOIX[k], v = Object.keys(c.v);
+      return bloc(c.titre, '<div class="seg ' + (v.length === 3 ? "trois" : "deux") + '" role="group" aria-label="' + c.titre + '">' + v.map(function (x) { return '<button id="ch-' + k + "-" + x + '" data-act="st" data-k="' + k + '" data-v="' + x + '" aria-pressed="' + (x === f[k]) + '">' + c.v[x] + "</button>"; }).join("") + "</div>"); }).join("") + "</div>";
+    h += '<div class="reglage"><h3><label for="st-phrase">Phrase d\'accueil</label></h3><input type="text" id="st-phrase" data-style="phrase" maxlength="60" value="' + esc(f.phrase) + '" placeholder="Ex. Cuisine de saison, face à la mer"></div>';
+    h += '<div class="row"><button class="btn" data-act="st-defaut">Tout remettre comme au début</button></div>';
+    return h + "</div>";
   }
 
   function vCarte() {
     var lang = state.lang || "fr";
-    var h = '<h2>Carte client</h2><p class="small muted">Aperçu de ce que voit le client après avoir scanné le QR code. Il ne voit que la carte : ni recettes, ni coûts, ni marges.</p>';
-    h += vStyle();
-    h += '<div class="client-layout"><div class="phone" id="apercu" lang="' + lang + '">' + CC.carteHTML(snapshot(), lang, clientSel) + "</div>";
-    h += '<div class="qr-box"><div id="qr" role="img" aria-label="QR code de la carte client"></div><p class="small muted">Sur un autre téléphone, la maquette montre le nom et le style du restaurant avec les plats d’exemple. Le logo et tes plats restent sur cet appareil.</p><a class="btn" href="carte.html">Ouvrir la carte client</a><button class="btn" data-act="lien">Copier le lien</button></div>';
-    h += "</div>";
+    var h = '<h2>Carte client</h2><p class="small muted">À toi de jouer : chaque réglage change la carte tout de suite. Le client ne voit ni recettes, ni coûts, ni marges.</p>';
+    h += '<div class="atelier"><div class="apercu-zone' + (apercuGrand ? " grand" : "") + '"><div class="apercu-cadre" tabindex="0" role="region" aria-label="Aperçu de la carte client"><div class="phone" id="apercu" lang="' + lang + '">' + CC.carteHTML(snapshot(), lang, clientSel) + '</div></div><div class="barre"><button class="lien-btn" id="st-annuler" data-act="st-annuler"' + (avant.length ? "" : " disabled") + '>Annuler le dernier réglage</button><button class="lien-btn" data-act="grand" aria-expanded="' + apercuGrand + '">' + (apercuGrand ? "Réduire" : "Voir en entier") + "</button></div></div>";
+    h += vStyle() + "</div>";
+    h += '<div class="card"><p class="label">Le QR code à poser sur les tables</p><div class="qr-carte"><div class="qr-box"><div id="qr" role="img" aria-label="QR code de la carte client"></div></div><div><p class="small muted">Dans cette maquette, un autre téléphone voit ton nom et ton style avec les plats d\'exemple. Le logo, la photo et tes plats restent sur cet appareil.</p><div class="row"><a class="btn" href="carte.html">Ouvrir la carte</a><button class="btn" data-act="lien">Copier le lien</button></div></div></div></div>';
     return h;
   }
 
@@ -697,24 +709,104 @@
     } catch (e) { box.innerHTML = '<p class="small muted" style="line-height:1.4">QR code indisponible ici.</p>'; }
   }
   // Pendant un réglage, seul l'aperçu change : le champ en cours garde la main
-  function majApercu() {
+  function majApercu(vers) {
+    couleurAppli();
     var el = document.getElementById("apercu"); if (!el) return;
+    var cadre = el.parentNode, haut = cadre.scrollTop;
     el.innerHTML = CC.carteHTML(snapshot(), state.lang || "fr", clientSel); CC.habiller(el, state.theme);
+    cadre.scrollTop = haut;
+    if (!apercuGrand && vers) { // on montre l'endroit qui vient de changer
+      var cible = vers === "plats" ? el.querySelector(".menu-rule") : null;
+      cadre.scrollTop = cible ? cible.getBoundingClientRect().top - el.getBoundingClientRect().top - 12 : 0;
+    }
+    var an = document.getElementById("st-annuler"); if (an) an.disabled = !avant.length;
+  }
+  // Après un choix : les boutons, l'aperçu et le QR code suivent, sans bouger la page
+  function majStyle(vers, id) {
+    var c = document.getElementById("style-card"); if (!c) return;
+    var bande = c.querySelector(".ambiances").scrollLeft;
+    c.outerHTML = vStyle();
+    document.querySelector(".ambiances").scrollLeft = bande;
+    var b = id && document.getElementById(id); if (b) b.focus({ preventScroll: true });
+    majApercu(vers); drawQR();
+  }
+  // La couleur du restaurant habille aussi l'espace de travail, rendue lisible sur blanc
+  function couleurAppli() {
+    var t = theme(), st = document.documentElement.style, c = t && CC.lisible(t.accent, "#ffffff", 4.5), l = document.getElementById("resto-logo");
+    ["--color-accent", "--color-focus"].forEach(function (k) { if (c) st.setProperty(k, c); else st.removeProperty(k); });
+    l.hidden = !(t && t.logo); if (t && t.logo && l.getAttribute("src") !== t.logo) l.src = t.logo;
+  }
+  function retenir(champ) { // un glissé dans le nuancier ou une phrase tapée ne compte que pour un réglage
+    var n = Date.now(); if (retenir.champ === champ && n - retenir.t < 1500) { retenir.t = n; return; }
+    retenir.champ = champ; retenir.t = n; avant.push(state.theme || null); if (avant.length > 30) avant.shift();
   }
   function setTheme(champ, valeur) {
+    retenir(champ);
     var t = theme() || Object.assign({}, DEPART); t[champ] = valeur; state.theme = CC.nettoyer(t); save();
   }
-  function lireLogo(file) {
+  function changer(o) { retenir(""); retenir.champ = null; state.theme = CC.nettoyer(Object.assign({}, theme() || DEPART, o)); save(); }
+  function lireImage(file, fait) {
     var url = URL.createObjectURL(file), img = new Image();
-    img.onload = function () {
-      URL.revokeObjectURL(url);
-      var w = img.naturalWidth || 320, h = img.naturalHeight || 160, k = Math.min(1, 360 / w, 180 / h), cv = document.createElement("canvas");
-      cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
-      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-      setTheme("logo", cv.toDataURL("image/png")); render(); toast("Logo ajouté");
-    };
+    img.onload = function () { URL.revokeObjectURL(url); fait(img, img.naturalWidth || 320, img.naturalHeight || 160); };
     img.onerror = function () { URL.revokeObjectURL(url); toast("Image illisible : essaie en PNG ou JPG"); };
     img.src = url;
+  }
+  function dessiner(img, w, h) { var cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(w)); cv.height = Math.max(1, Math.round(h)); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); return cv; }
+  function lireLogo(file) {
+    lireImage(file, function (img, w, h) {
+      var k = Math.min(1, 360 / w, 180 / h), premier = !(theme() || DEPART).logo, o = { logo: dessiner(img, w * k, h * k).toDataURL("image/png") };
+      o.logoTon = tonDe(img);
+      if (premier) Object.assign(o, couleursDe(img));
+      changer(o); majStyle("haut"); toast(premier ? "Logo ajouté, couleurs assorties" : "Logo changé");
+    });
+  }
+  function lirePhoto(file) {
+    lireImage(file, function (img, w, h) {
+      var k = Math.min(1, 900 / w), cv = document.createElement("canvas"), l = w * k, H = Math.min(h * k, l * 0.6);
+      cv.width = Math.round(l); cv.height = Math.round(H);
+      var c = cv.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(img, 0, (H - h * k) / 2, l, h * k);
+      var q = 0.8, d; do { d = cv.toDataURL("image/jpeg", q); q -= 0.15; } while (d.length > 2e5 && q > 0.2);
+      changer({ photo: d }); majStyle("haut"); toast("Photo ajoutée");
+    });
+  }
+  // Un logo détouré est plutôt clair ou plutôt sombre ; un logo à fond plein se suffit
+  function tonDe(img) {
+    var d = dessiner(img, 48, 48).getContext("2d").getImageData(0, 0, 48, 48).data, s = 0, p = 0, vide = 0;
+    for (var i = 0; i < d.length; i += 4) { if (d[i + 3] < 40) { vide++; continue; } s += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; p++; }
+    return !p || vide < 230 ? "" : s / p > 175 ? "clair" : s / p < 105 ? "sombre" : "";
+  }
+  // Couleurs d'un logo : son fond s'il est uni, et sa teinte la plus présente
+  function couleursDe(img) {
+    var n = 64, d = dessiner(img, n, n).getContext("2d").getImageData(0, 0, n, n).data;
+    var px = function (i) { return [d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]]; };
+    var hx = function (c) { return "#" + c.slice(0, 3).map(function (v) { return ("0" + Math.round(v).toString(16)).slice(-2); }).join(""); };
+    var ecart = function (a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); };
+    var m = n + 1, coins = [px(m), px(2 * n - 2), px(n * (n - 2) + 1), px(n * (n - 1) - 2)], fond;
+    if (coins.every(function (c) { return c[3] > 250 && ecart(c, coins[0]) < 40; })) fond = Math.min(coins[0][0], coins[0][1], coins[0][2]) > 240 ? [255, 255, 255] : coins[0];
+    else { var s = 0, p = 0; for (var i = 0; i < n * n; i++) { var c = px(i); s += c[3] * (c[0] + c[1] + c[2]) / 765; p += c[3]; } fond = p && s / p > 0.72 ? [20, 24, 31] : [255, 255, 255]; }
+    var bacs = {}, gris = [0, 0, 0, 0];
+    for (var j = 0; j < n * n; j++) {
+      var q = px(j); if (q[3] < 128 || ecart(q, fond) < 70) continue;
+      var hi = Math.max(q[0], q[1], q[2]), lo = Math.min(q[0], q[1], q[2]), sat = hi ? (hi - lo) / hi : 0;
+      gris[0] += q[0]; gris[1] += q[1]; gris[2] += q[2]; gris[3]++;
+      if (sat < 0.25 || hi < 50) continue;
+      var dl = hi - lo, te = hi === q[0] ? ((q[1] - q[2]) / dl + 6) % 6 : hi === q[1] ? (q[2] - q[0]) / dl + 2 : (q[0] - q[1]) / dl + 4;
+      var b = bacs[Math.round(te * 3) % 18] || (bacs[Math.round(te * 3) % 18] = [0, 0, 0, 0]), po = sat * hi / 255;
+      b[0] += q[0] * po; b[1] += q[1] * po; b[2] += q[2] * po; b[3] += po;
+    }
+    var top = Object.keys(bacs).map(function (k) { return bacs[k]; }).sort(function (a, b) { return b[3] - a[3]; })[0];
+    var r = top && top[3] > gris[3] * 0.03 ? top : gris;
+    return { fond: hx(fond), accent: r[3] ? hx([r[0] / r[3], r[1] / r[3], r[2] / r[3]]) : DEPART.accent, encre: "" };
+  }
+
+  // ---------- Pour bien démarrer ----------
+  function vDebut() {
+    if (state.debutFini) return "";
+    var ex = SAMPLE().recettes.map(function (x) { return x.id; });
+    var l = [["d-style", "Mets la carte à tes couleurs", !!state.theme], ["d-plat", "Ajoute ton premier plat", state.recettes.some(function (x) { return ex.indexOf(x.id) < 0; })], ["d-vente", "Saisis les ventes d'un service", state.ventes.some(function (v) { return !v.ex; })]];
+    if (l.every(function (x) { return x[2]; })) return "";
+    return '<div class="card debut"><div class="tete"><h3>Pour bien démarrer</h3><button class="lien-btn" data-act="d-non">Masquer</button></div><ol>' + l.map(function (x) {
+      return '<li class="' + (x[2] ? "fait" : "") + '"><button data-act="' + x[0] + '"><span class="rond">' + (x[2] ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>' : "") + "</span><span>" + x[1] + (x[2] ? '<span class="visually-hidden"> : fait</span>' : "") + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 8 8-8 8"/></svg></button></li>'; }).join("") + "</ol></div>";
   }
 
   // ---------- Ventes par service ----------
@@ -1173,14 +1265,21 @@
     if (act === "search-close") setSearch(false);
     if (act === "lang") { state.lang = b.dataset.lang; save(); render(); }
     if (act === "print") window.print();
-    if (act === "ambiance") {
-      var am = AMBIANCES.filter(function (x) { return x.id === b.dataset.id; })[0], av = theme() || CC.nettoyer(state.themeAvant) || {}, bande = document.querySelector(".ambiances").scrollLeft;
-      // Le logo et la phrase restent quand on change d'ambiance ; « Carte Claire » les met de côté
-      if (theme()) state.themeAvant = theme();
-      state.theme = am.id === "defaut" ? null : { fond: am.fond, accent: am.accent, police: am.police, logo: av.logo || "", phrase: av.phrase || "" };
-      save(); render(); document.querySelector(".ambiances").scrollLeft = bande; document.getElementById(b.id).focus({ preventScroll: true });
+    if (act === "ambiance") { // le logo, la photo et la phrase restent
+      var am = AMBIANCES.filter(function (x) { return x.id === b.dataset.id; })[0];
+      changer({ fond: am.fond, accent: am.accent, encre: "", police: am.police, forme: am.forme, coins: am.coins, tete: am.tete }); majStyle("haut", b.id);
     }
-    if (act === "logo-off") { setTheme("logo", ""); render(); }
+    if (act === "st") { setTheme(b.dataset.k, b.dataset.v); retenir.champ = null; majStyle(["forme", "taille", "coins"].indexOf(b.dataset.k) >= 0 ? "plats" : b.dataset.k === "tete" ? "haut" : "", b.id); }
+    if (act === "st-annuler" && avant.length) { state.theme = avant.pop(); retenir.champ = null; save(); majStyle("", "st-annuler"); toast("Réglage annulé"); }
+    if (act === "st-defaut") { changer({}); state.theme = null; save(); majStyle("haut"); toast("Style de départ. « Annuler » ramène ta carte."); }
+    if (act === "logo-off") { changer({ logo: "", logoTon: "" }); majStyle("haut", "st-logo"); }
+    if (act === "photo-off") { changer({ photo: "" }); majStyle("haut", "st-photo"); }
+    if (act === "logo-couleurs") { var li = new Image(); li.onload = function () { changer(couleursDe(li)); majStyle("haut"); toast("Couleurs reprises du logo"); }; li.src = theme().logo; }
+    if (act === "grand") { apercuGrand = !apercuGrand; render(); }
+    if (act === "d-non") { state.debutFini = true; save(); render(); }
+    if (act === "d-style") { tab = "carte"; render(); window.scrollTo(0, 0); }
+    if (act === "d-vente") { tab = "ventes"; vue = "saisie"; render(); window.scrollTo(0, 0); }
+    if (act === "d-plat") openEditor(null);
     if (act === "lien") {
       var ko = function () { toast("Copie impossible ici : utilise le QR code"); };
       try { navigator.clipboard.writeText(lienCarte()).then(function () { toast("Lien copié"); }, ko); } catch (err) { ko(); }
@@ -1200,8 +1299,8 @@
     if (act === "reset-yes") { state = SAMPLE(); completerEtat(); ventesExemple(); confirmReset = false; pendingInvoice = null; save(); render(); toast("Données d'exemple rétablies"); }
   });
 
-  document.getElementById("view").addEventListener("toggle", function (e) { if (e.target.id === "style-details") styleOuvert = e.target.open; if (e.target.id === "tva-details") tvaOuvert = e.target.open; }, true);
-  document.getElementById("view").addEventListener("input", function (e) { if (e.target.dataset.style) { setTheme(e.target.dataset.style, e.target.value); majApercu(); }
+  document.getElementById("view").addEventListener("toggle", function (e) { if (e.target.id === "tva-details") tvaOuvert = e.target.open; }, true);
+  document.getElementById("view").addEventListener("input", function (e) { if (e.target.dataset.style) { setTheme(e.target.dataset.style, e.target.value); majApercu(e.target.id === "st-phrase" ? "haut" : ""); }
     if (e.target.dataset.vq) { vendre(e.target.dataset.vq, parseInt(e.target.value, 10)); document.getElementById("v-bilan").innerHTML = bilanService(); }
     if (e.target.id === "v-ticket") { var vt = service(true); vt.ticket = Math.max(0, parseFloat(e.target.value) || 0); nettoyerService(vt); touch(); document.getElementById("v-bilan").innerHTML = bilanService(); }
     if (e.target.id === "search") { query = e.target.value; filterList(); } });
@@ -1218,16 +1317,14 @@
     }
     if (el.dataset.act === "inv") { pendingInvoice[+el.dataset.i].ok = el.checked; }
     if (el.dataset.act === "prix") { var g = brut(el.dataset.id), p = parseFloat(el.value); if (g && p >= 0) { g.prix = p; touch(); render(); } }
-    if (el.dataset.style) {
-      drawQR(); var tt = theme();
-      AMBIANCES.forEach(function (x) { document.getElementById("amb-" + x.id).setAttribute("aria-pressed", String(x.id !== "defaut" && tt.fond === x.fond && tt.accent === x.accent && tt.police === x.police)); });
-    }
+    if (el.dataset.style) majStyle("", el.id);
     if (el.id === "v-date" && /^\d{4}-\d\d-\d\d$/.test(el.value)) { quand.date = el.value; render(); }
     if (el.id === "restaurer" && el.files && el.files.length) {
       el.files[0].text().then(function (t) { aRestaurer = lireSauvegarde(t); render(); document.getElementById("sauvegarde").scrollIntoView({ block: "center" }); })
         .catch(function () { el.value = ""; toast("Ce fichier n'est pas une sauvegarde Carte Claire complète. Tes fiches n'ont pas changé."); });
     }
     if (el.id === "st-logo" && el.files && el.files.length) lireLogo(el.files[0]);
+    if (el.id === "st-photo" && el.files && el.files.length) lirePhoto(el.files[0]);
     if (el.id === "cible" || el.id === "cibleB") { var c = parseFloat(el.value); if (c > 0 && c <= 80) state[el.id] = c; touch(); render(); }
     if (el.id === "tvaR" || el.id === "tvaN") { var tv = parseFloat(el.value); if (tv >= 0 && tv <= 50) state[el.id] = tv; touch(); render(); }
     if (el.id === "import-photo" && el.files && el.files.length) {

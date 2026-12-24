@@ -72,11 +72,16 @@
   // nom du plat, points de conduite, prix, et les numéros d'allergènes en exposant (1 à 14, ordre réglementaire).
   // data = { resto, plats: [{ nom, noms, prix, contient: [], traces: [], variante: { fr, en, de, it, es, retire: [] } }] }
   function codes(list) { return list.map(function (x) { return A[x] ? A[x].n : ""; }).join("·"); }
+  // Un logo détouré sombre sur un fond sombre (ou clair sur clair) reçoit une plaque pour rester visible
+  function plaque(t) {
+    var clair = lum(t.fond) > 0.4;
+    return t.logoTon === "sombre" && !clair ? " plaque-claire" : t.logoTon === "clair" && clair ? " plaque-sombre" : "";
+  }
   function carteHTML(data, lang, sel) {
     var u = UI[lang] || UI.fr;
     var sep = lang === "fr" ? " : " : ": ";
     var th = nettoyer(data.theme) || {};
-    var h = '<header class="menu-head">' + (th.logo ? '<img class="menu-logo" src="' + th.logo + '" alt="">' : "") + '<h3 class="menu-resto">' + esc(data.resto) + '</h3><div class="langs" role="group" aria-label="Langue / Language">';
+    var h = (th.photo ? '<img class="menu-photo" src="' + th.photo + '" alt="">' : "") + '<header class="menu-head">' + (th.logo ? '<img class="menu-logo' + plaque(th) + '" src="' + th.logo + '" alt="">' : "") + '<h3 class="menu-resto">' + esc(data.resto) + '</h3><div class="langs" role="group" aria-label="Langue / Language">';
     LANGS.forEach(function (l) { h += '<button class="lang" data-act="lang" data-lang="' + l + '" aria-pressed="' + (l === lang) + '">' + l.toUpperCase() + "</button>"; });
     h += "</div>" + (th.phrase ? '<p class="menu-phrase">' + esc(th.phrase) + "</p>" : "") + "</header>";
     h += '<p class="menu-q">' + esc(u.choose) + '</p><div class="allergen-pick">';
@@ -148,13 +153,24 @@
     });
   }
   // ---------- Carte aux couleurs du restaurant ----------
-  // theme = { fond, accent, police, logo, phrase } ; null = style Carte Claire
+  // theme = { fond, accent, encre, police, forme, coins, tete, taille, logo, photo, phrase } ; null = style Carte Claire
   var POLICES = {
     moderne: { nom: "Moderne", css: '"Hanken Grotesk", ui-sans-serif, system-ui, sans-serif' },
     classique: { nom: "Classique", css: '"Newsreader", ui-serif, Georgia, serif' },
     elegante: { nom: "Élégante", css: '"Cormorant Garamond", ui-serif, Georgia, serif' },
-    bistrot: { nom: "Bistrot", css: '"Oswald", "Arial Narrow", sans-serif' }
+    bistrot: { nom: "Bistrot", css: '"Oswald", "Arial Narrow", sans-serif' },
+    branchee: { nom: "Branchée", css: '"Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif' },
+    chic: { nom: "Chic", css: '"Playfair Display", ui-serif, Georgia, serif' },
+    ardoise: { nom: "Ardoise", css: '"Caveat", "Segoe Print", cursive' }
   };
+  // Réglages à choix : la première valeur est celle des cartes enregistrées avant leur ajout
+  var CHOIX = {
+    forme: { titre: "Présentation", v: { pointilles: "Pointillés", epuree: "Épurée", cartes: "Cartes" } },
+    coins: { titre: "Coins", v: { droits: "Droits", doux: "Doux", ronds: "Ronds" } },
+    tete: { titre: "Nom et logo", v: { gauche: "À gauche", centre: "Au centre" } },
+    taille: { titre: "Taille du texte", v: { normale: "Normale", grande: "Grande" } }
+  };
+  function image(s, max) { return typeof s === "string" && s.length < max && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(s) ? s : ""; }
   function hexOk(s) { return typeof s === "string" && /^#[0-9a-f]{6}$/i.test(s); }
   function rgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
   function hex(a) { return "#" + a.map(function (v) { return ("0" + Math.round(v).toString(16)).slice(-2); }).join(""); }
@@ -169,21 +185,24 @@
   }
   function nettoyer(t) {
     if (!t || !hexOk(t.fond) || !hexOk(t.accent)) return null;
-    return { fond: t.fond.toLowerCase(), accent: t.accent.toLowerCase(), police: POLICES[t.police] ? t.police : "moderne",
-      logo: typeof t.logo === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(t.logo) ? t.logo : "",
-      phrase: String(t.phrase || "").slice(0, 60) };
+    var n = { fond: t.fond.toLowerCase(), accent: t.accent.toLowerCase(), encre: hexOk(t.encre) ? t.encre.toLowerCase() : "",
+      police: POLICES.hasOwnProperty(t.police) ? t.police : "moderne", logo: image(t.logo, 1e6), photo: image(t.photo, 4e5), logoTon: t.logoTon === "clair" || t.logoTon === "sombre" ? t.logoTon : "", phrase: String(t.phrase || "").slice(0, 60) };
+    Object.keys(CHOIX).forEach(function (k) { n[k] = CHOIX[k].v.hasOwnProperty(t[k]) ? t[k] : Object.keys(CHOIX[k].v)[0]; });
+    return n;
   }
   function couleurs(t) {
     var f = t.fond, sombre = contraste("#ffffff", f) > contraste("#000000", f);
-    var encre = lisible(sombre ? "#f4f1ea" : "#14181c", f, 7), accent = lisible(t.accent, f, 4.5);
-    var p2 = mix(f, encre, 0.08);
+    var encre = lisible(t.encre || (sombre ? "#f4f1ea" : "#14181c"), f, 7);
+    // Sur un fond moyen, les encadrés s'éloignent de la couleur du texte au lieu de s'en rapprocher
+    var p2 = contraste(encre, f) < 9 ? mix(f, lum(encre) > lum(f) ? "#000000" : "#ffffff", 0.14) : mix(f, encre, 0.07);
+    var pire = contraste(encre, p2) < contraste(encre, f) ? p2 : f, accent = lisible(t.accent, pire, 4.5);
     // Les textes discrets et les alertes d'allergènes restent lisibles, quel que soit le fond choisi
     return {
       "--color-sheet": f, "--color-paper": mix(f, encre, 0.06), "--color-paper-2": p2, "--color-paper-3": mix(f, encre, 0.16),
-      "--color-ink": encre, "--color-ink-2": lisible(mix(encre, f, 0.08), f, 7), "--color-muted": lisible(mix(encre, f, 0.35), f, 4.5),
+      "--color-ink": encre, "--color-ink-2": lisible(mix(encre, f, 0.08), pire, 7), "--color-muted": lisible(mix(encre, f, 0.35), pire, 4.5),
       "--color-rule": mix(f, encre, 0.22), "--color-rule-2": accent, "--color-accent": accent,
       "--color-accent-ink": contraste("#ffffff", accent) >= contraste("#000000", accent) ? "#ffffff" : "#000000", "--color-focus": accent,
-      "--color-warn": lisible("#8a5300", f, 4.5), "--color-error": lisible("#b3261e", f, 4.5), "--color-success-ink": lisible("#1f6b43", f, 4.5),
+      "--color-warn": lisible("#8a5300", pire, 4.5), "--color-error": lisible("#b3261e", pire, 4.5), "--color-success-ink": lisible("#1f6b43", pire, 4.5),
       "--font-display": POLICES[t.police].css, "--menu-font": POLICES[t.police].css
     };
   }
@@ -192,14 +211,14 @@
     var t = nettoyer(theme), v = t ? couleurs(t) : null;
     VARS.forEach(function (k) { if (v) el.style.setProperty(k, v[k]); else el.style.removeProperty(k); });
     el.classList.toggle("habillee", !!t);
-    if (t) el.setAttribute("data-police", t.police); else el.removeAttribute("data-police");
+    ["police"].concat(Object.keys(CHOIX)).forEach(function (k) { if (t) el.setAttribute("data-" + k, t[k]); else el.removeAttribute("data-" + k); });
     return v;
   }
   // Lien de démonstration : le nom et le style voyagent dans l'adresse (après le #, donc jamais envoyés au serveur).
   // Le logo est trop lourd pour un QR code : il ne s'affiche que sur l'appareil où il a été ajouté.
   function lienStyle(data) {
     var t = nettoyer(data.theme), o = { r: String(data.resto || "").slice(0, 60) };
-    if (t) { o.f = t.fond.slice(1); o.a = t.accent.slice(1); o.p = t.police; if (t.phrase) o.s = t.phrase; }
+    if (t) { o.f = t.fond.slice(1); o.a = t.accent.slice(1); o.p = t.police; if (t.phrase) o.s = t.phrase; if (t.encre) o.e = t.encre.slice(1); o.c = [t.forme, t.coins, t.tete, t.taille].join("."); }
     if (!t && data.resto === EXEMPLE.resto) return "";
     return "#m=" + btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
@@ -207,7 +226,8 @@
     try {
       var m = /^#m=([\w-]+)$/.exec(hash || ""); if (!m) return null;
       var o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")))));
-      return { resto: String(o.r || EXEMPLE.resto).slice(0, 60), theme: nettoyer({ fond: "#" + o.f, accent: "#" + o.a, police: o.p, phrase: o.s }) };
+      var c = String(o.c || "").split(".");
+      return { resto: String(o.r || EXEMPLE.resto).slice(0, 60), theme: nettoyer({ fond: "#" + o.f, accent: "#" + o.a, police: o.p, phrase: o.s, encre: "#" + o.e, forme: c[0], coins: c[1], tete: c[2], taille: c[3] }) };
     } catch (e) { return null; }
   }
 
@@ -217,5 +237,5 @@
   // Carte d'exemple : plats, prix de vente et allergènes seulement
   var EXEMPLE = {"resto":"Le Bistrot d'exemple","lang":"fr","plats":[{"nom":"Velouté de champignons","noms":{"en":"Mushroom velouté","de":"Champignon-Cremesuppe","it":"Vellutata di funghi","es":"Crema de champiñones"},"prix":9,"contient":["lait","celeri"],"traces":[],"variante":{"fr":"Sans crème ni beurre, cuit à l'huile d'olive","en":"Without cream or butter, cooked in olive oil","de":"Ohne Sahne und Butter, mit Olivenöl gekocht","it":"Senza panna né burro, cotto con olio d'oliva","es":"Sin nata ni mantequilla, cocinado con aceite de oliva","retire":["lait"]}},{"nom":"Moules marinières, frites","noms":{"en":"Mussels marinière with fries","de":"Miesmuscheln Marinière mit Pommes","it":"Cozze alla marinara con patatine","es":"Mejillones a la marinera con patatas fritas"},"prix":17,"contient":["lait","sulfites","mollusques"],"traces":["gluten","poissons"],"variante":{"fr":"","en":"","de":"","it":"","es":"","retire":[]}},{"nom":"Saumon, beurre blanc, légumes de saison","noms":{"en":"Salmon, beurre blanc, seasonal vegetables","de":"Lachs, Beurre blanc, Saisongemüse","it":"Salmone, beurre blanc, verdure di stagione","es":"Salmón, beurre blanc, verduras de temporada"},"prix":22,"contient":["poissons","lait","sulfites"],"traces":[],"variante":{"fr":"Sans beurre blanc, avec un filet d'huile d'olive","en":"Without beurre blanc, with a drizzle of olive oil","de":"Ohne Beurre blanc, mit etwas Olivenöl","it":"Senza beurre blanc, con un filo d'olio d'oliva","es":"Sin beurre blanc, con un chorrito de aceite de oliva","retire":["lait","sulfites"]}},{"nom":"Tagliatelles au pesto maison","noms":{"en":"Tagliatelle with homemade pesto","de":"Tagliatelle mit hausgemachtem Pesto","it":"Tagliatelle al pesto della casa","es":"Tagliatelle al pesto casero"},"prix":15,"contient":["gluten","lait","fruits_coque"],"traces":[],"variante":{"fr":"Pesto sans noisettes","en":"Pesto without hazelnuts","de":"Pesto ohne Haselnüsse","it":"Pesto senza nocciole","es":"Pesto sin avellanas","retire":["fruits_coque"]}},{"nom":"Moelleux au chocolat","noms":{"en":"Chocolate fondant","de":"Schokoladen-Fondant","it":"Tortino al cioccolato","es":"Coulant de chocolate"},"prix":8,"contient":["gluten","oeufs","soja","lait"],"traces":["fruits_coque"],"variante":{"fr":"","en":"","de":"","it":"","es":"","retire":[]}}]};
 
-  window.CC = { ETAPES: ETAPES, POLICES: POLICES, nettoyer: nettoyer, couleurs: couleurs, contraste: contraste, habiller: habiller, lienStyle: lienStyle, lireLien: lireLien, ico: ico, completer: completer, EXEMPLE: EXEMPLE, ALLERGENES: ALLERGENES, A: A, UI: UI, LANGS: LANGS, esc: esc, eur: eur, aName: aName, carteHTML: carteHTML, lireCarte: lireCarte, ecrireCarte: ecrireCarte };
+  window.CC = { ETAPES: ETAPES, POLICES: POLICES, CHOIX: CHOIX, lisible: lisible, contraste: contraste, nettoyer: nettoyer, couleurs: couleurs, habiller: habiller, lienStyle: lienStyle, lireLien: lireLien, ico: ico, completer: completer, EXEMPLE: EXEMPLE, ALLERGENES: ALLERGENES, A: A, UI: UI, LANGS: LANGS, esc: esc, eur: eur, aName: aName, carteHTML: carteHTML, lireCarte: lireCarte, ecrireCarte: ecrireCarte };
 })();

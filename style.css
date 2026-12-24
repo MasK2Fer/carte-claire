@@ -2,9 +2,9 @@
  * hero: Stage (/) · nav: edge-aligned, the wordmark and one link · footer: colophon block · imagery: the product · signature: the guest's menu, live, filtering as an allergen is ticked
  * axes: mid/grotesk-sans/chromatic-magenta · posture: restrained · contrast: pass · fold: pass · job: try · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R5 V4 · weakest: P, the page argues by showing the menu and the table rather than claiming; kept it, the product is the argument */
-@import url("./fonts.css?v=9");
-@import url("./tokens.css?v=9");
-@import url("./base.css?v=9");
+@import url("./fonts.css?v=10");
+@import url("./tokens.css?v=10");
+@import url("./base.css?v=10");
 
 /* Couleurs propres à l'appli, et anciens noms gardés pour les styles écrits par le script de l'espace restaurateur */
 :root {
@@ -31,13 +31,13 @@ h1, h2, h3 { color: var(--color-ink); }
 a { text-decoration-color: var(--color-accent); }
 a:hover { text-decoration-thickness: 2px; }
 
-/* ---------- Boutons : un plein magenta, un trait d'encre ---------- */
+/* ---------- Boutons : un plein d'encre, un trait fin ---------- */
 .btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 48px; padding: var(--space-sm) var(--space-lg); border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); background: transparent; color: var(--color-ink); font: 500 var(--text-md)/1.1 var(--font-display); text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out); }
 .btn:hover { background: var(--color-paper-2); }
 .btn:active { background: var(--color-paper-3); }
 .btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn.primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
-.btn.primary:hover { background: var(--color-accent-2); border-color: var(--color-accent-2); }
+.btn.primary { background: var(--color-ink); border-color: var(--color-ink); color: #fff; }
+.btn.primary:hover { background: var(--color-ink-2); border-color: var(--color-ink-2); }
 .btn.primary:active { background: var(--color-ink); border-color: var(--color-ink); }
 .btn.danger { border-color: var(--color-error); color: var(--color-error); }
 .btn.danger:hover { background: var(--color-error-soft); }
@@ -167,7 +167,7 @@ table.ledger { width: 100%; min-width: 980px; border-collapse: collapse; font-si
   .steps { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
 }
 @media (max-width: 40rem) {
-  .phone { padding: var(--space-md); }
+  .phone { padding: var(--pad); }
   .sheet-page { padding-inline: var(--space-md); }
   .btn { white-space: normal; }
   .cta .btn { flex: 1 1 100%; }
@@ -362,17 +362,54 @@ body.locked .wrap, body.locked .tabs { display: none; }
 .toggle .ico { margin-right: 0; }
 .matrix thead th .ico, .ledger thead th .ico { display: block; width: 20px; height: 20px; margin: 0 auto var(--space-2xs); color: var(--color-ink); }
 
-/* Carte aux couleurs du restaurant */
+/* ---------- Carte aux couleurs du restaurant ----------
+   Les réglages arrivent en attributs (data-forme, data-coins, data-tete, data-taille, data-police) sur la carte ou sur la page. */
+:root, [data-coins="doux"] { --r-boite: 14px; --r-puce: 10px; }
+[data-coins="droits"] { --r-boite: 0px; --r-puce: 0px; }
+[data-coins="ronds"] { --r-boite: 24px; --r-puce: 99px; }
+.phone { --pad: var(--space-lg); padding: var(--pad); border-top: 0; }
+@media (max-width: 40rem) { .phone { --pad: 20px; } }
+.menu-photo { width: calc(100% + 2 * var(--pad)); max-width: none; height: 168px; margin: calc(var(--pad) * -1) calc(var(--pad) * -1) 0; object-fit: cover; }
+.menu-head { border-bottom: 0; padding-bottom: 0; align-items: center; }
 .menu-logo { flex: 1 1 100%; width: auto; max-width: 60%; max-height: 88px; object-fit: contain; object-position: 0 50%; }
+.menu-logo.plaque-claire, .menu-logo.plaque-sombre { flex: none; padding: 10px 14px; border-radius: var(--r-puce); background: #fff; }
+.menu-logo.plaque-sombre { background: #14181f; }
+.menu-logo[class*="plaque"] + .menu-resto { flex: 1 1 100%; }
+[data-tete="centre"] .menu-logo[class*="plaque"] + .menu-resto { flex: none; }
 .menu-phrase { flex: 1 1 100%; color: var(--color-muted); }
-.habillee .dish-n, .dish-n { font-family: var(--menu-font, inherit); }
-.habillee .codes { font-family: var(--font-outlier); }
+.phone .langs { border: 0; gap: 2px; margin-inline-end: -8px; }
+.phone .lang { min-width: 40px; min-height: 40px; padding: 0; border: 0; border-radius: var(--r-puce); color: var(--color-muted); font-family: "Hanken Grotesk", system-ui, sans-serif; }
+.phone .lang[aria-pressed="true"] { background: var(--color-paper-2); color: var(--color-ink); font-weight: 600; }
+.phone .toggle span { min-height: 40px; padding-inline: 12px; border-radius: var(--r-puce); }
+.phone .toggle:has(input:focus-visible) { border-radius: var(--r-puce); }
+.phone .toggle .n { min-width: 0; font-size: 0.75rem; }
+.phone .menu-rule { margin-top: var(--space-lg); padding-bottom: var(--space-xs); border-bottom: 1px solid var(--color-rule-2); font-size: 1.375rem; }
+.phone .dish { gap: 4px; padding-block: 14px; }
+.phone .dish:last-child { border-bottom: 0; }
+.phone .dish-line { justify-content: space-between; font-size: 1.0625rem; }
+.phone .dish-line .lead { display: none; }
+[data-forme="pointilles"] .dish-line .lead { display: block; }
+[data-forme="pointilles"] .menu-rule { border-bottom-width: 2px; }
+[data-forme] .menu-rule { color: var(--color-accent); }
+[data-forme="cartes"] .phone .dish, .phone[data-forme="cartes"] .dish { margin-top: 10px; padding: 16px; border: 0; border-radius: var(--r-boite); background: var(--color-paper-2); }
+[data-forme="cartes"] .menu-rule { border-bottom: 0; padding-bottom: 0; }
+[data-tete="centre"] .menu-head { flex-direction: column; text-align: center; }
+[data-tete="centre"] .menu-logo { flex: none; object-position: 50% 50%; }
+[data-tete="centre"] .menu-phrase { flex: none; }
+[data-tete="centre"] .langs { margin: 0; }
+[data-taille="grande"] .phone .dish-line, .phone[data-taille="grande"] .dish-line { font-size: 1.3125rem; }
+[data-taille="grande"] .note, [data-taille="grande"] .menu-etape { font-size: 1.0625rem; }
+.dish-n { font-family: var(--menu-font, inherit); }
 [data-police="elegante"] .menu-resto { font-size: var(--text-2xl); letter-spacing: 0; }
-[data-police="elegante"] .dish-n { font-size: 1.375rem; font-weight: 600; line-height: 1.2; }
-[data-police="elegante"] .menu-rule { font-size: 1.5rem; }
+[data-police="elegante"] .phone .dish-n, .phone[data-police="elegante"] .dish-n { font-size: 1.25em; font-weight: 600; line-height: 1.2; }
+[data-police="elegante"] .phone .menu-rule, .phone[data-police="elegante"] .menu-rule { font-size: 1.625rem; }
 [data-police="bistrot"] .menu-resto { text-transform: uppercase; font-weight: 500; letter-spacing: 0.02em; }
 [data-police="bistrot"] .menu-rule { font-weight: 500; }
-[data-police="bistrot"] .lang, [data-police="elegante"] .lang { font-family: "Hanken Grotesk", system-ui, sans-serif; }
+[data-police="branchee"] .dish-n, [data-police="chic"] .dish-n { font-weight: 600; }
+[data-police="chic"] .menu-resto { font-size: var(--text-2xl); letter-spacing: -0.01em; }
+[data-police="ardoise"] .menu-resto { font-size: var(--text-3xl); font-weight: 700; letter-spacing: 0; }
+[data-police="ardoise"] .phone .menu-rule, .phone[data-police="ardoise"] .menu-rule { font-size: 1.875rem; font-weight: 700; }
+[data-police="ardoise"] .phone .dish-n, .phone[data-police="ardoise"] .dish-n { font-size: 1.4em; font-weight: 700; line-height: 1.1; }
 .ambiances { display: flex; gap: var(--space-xs); overflow-x: auto; margin-inline: calc(var(--space-2xs) * -1); padding: var(--space-2xs); scrollbar-width: none; }
 .ambiance { appearance: none; flex: none; display: flex; flex-direction: column; gap: var(--space-2xs); width: 96px; padding: 0; border: 0; background: transparent; color: var(--color-ink); font: 500 var(--text-sm)/1.2 var(--font-display); text-align: left; cursor: pointer; }
 .apercu { display: flex; align-items: flex-end; justify-content: space-between; height: 64px; padding: var(--space-xs); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill); font-size: 1.625rem; font-weight: 600; line-height: 1; }
@@ -445,3 +482,19 @@ input[type="date"] { width: 100%; min-width: 0; min-height: 44px; padding: var(-
   .mark { width: 18px; height: 18px; }
   tr { break-inside: avoid; }
 }
+
+/* ---------- Accueil, version sobre ---------- */
+.site-page .demo { border: 1px solid var(--color-rule); border-radius: 20px; overflow: hidden; }
+.site-page .demo-head { display: none; }
+.site-page .demo-scroll { border-bottom: 1px solid var(--color-rule); }
+.site-page .demo figcaption { padding: var(--space-sm) var(--space-lg); }
+.site-page .sheet-page { border: 1px solid var(--color-rule); border-radius: 20px; }
+.site-page .steps li { border-top: 1px solid var(--color-rule); }
+.site-page .steps li::before { font-weight: 600; font-size: var(--text-2xl); }
+.site-page .bar { border-bottom: 0; background: none; height: auto; }
+.site-page .wordmark { display: inline-flex; align-items: center; gap: 10px; }
+.site-page .wordmark img { width: 30px; height: 30px; border-radius: 8px; }
+.site-page .hero h1 { font-weight: 600; }
+.band .btn.primary { background: #fff; border-color: #fff; color: var(--color-ink); }
+.band .btn.primary:hover { background: var(--color-paper-3); border-color: var(--color-paper-3); }
+.band .btn:not(.primary):hover { background: var(--color-ink-2); }

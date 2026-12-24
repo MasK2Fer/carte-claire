@@ -1,12 +1,13 @@
 /* Utilisation sans réseau. À chaque mise en ligne : augmenter V ici, et les ?v= des pages et de style.css. */
-var V = "9", CACHE = "carte-claire-v" + V, q = "?v=" + V;
+var V = "10", CACHE = "carte-claire-v" + V, q = "?v=" + V;
 var FICHIERS = ["./", "index.html", "pro.html", "carte.html", "manifest.webmanifest",
   "style.css" + q, "pro.css" + q, "fonts.css" + q, "tokens.css" + q, "base.css" + q, "commun.js" + q, "qrcode.min.js" + q,
   "icones/icone-180.png", "icones/icone-192.png", "icones/icone-512.png",
   "fonts/hanken-grotesk-latin-400-normal.woff2", "fonts/hanken-grotesk-latin-500-normal.woff2", "fonts/hanken-grotesk-latin-600-normal.woff2",
   "fonts/newsreader-latin-opsz-normal.woff2", "fonts/newsreader-latin-opsz-italic.woff2",
   "fonts/ibm-plex-mono-latin-400-normal.woff2", "fonts/ibm-plex-mono-latin-500-normal.woff2",
-  "fonts/cormorant-garamond-latin-600-normal.woff2", "fonts/oswald-latin-500-normal.woff2"];
+  "fonts/cormorant-garamond-latin-600-normal.woff2", "fonts/oswald-latin-500-normal.woff2",
+  "fonts/bricolage-grotesque-latin-600-normal.woff2", "fonts/caveat-latin-700-normal.woff2", "fonts/playfair-display-latin-600-normal.woff2"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {

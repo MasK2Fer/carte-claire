@@ -17,6 +17,7 @@ La carte client ne reçoit que les plats, leurs prix de vente et leurs allergèn
 - **Ventes** : quantités par service (midi, soir), dans l'ordre du ticket de caisse, avec contrôle sur le total du ticket. Prix et coûts sont figés au moment de la saisie. Résultats par jour, 7 ou 30 jours ; les conseils comparent les plats d'une même famille.
 - **Sauvegarde** : un fichier JSON à garder ou à restaurer sur un autre appareil. Un fichier incomplet est refusé, pour ne jamais perdre un allergène en silence.
 - **Sans réseau** : après une première visite en ligne de l'espace restaurateur, toutes les pages s'ouvrent hors ligne (`sw.js`) et l'appli s'installe sur l'écran d'accueil. À chaque mise en ligne : augmenter `V` dans `sw.js` et les `?v=` des pages et de `style.css`.
+- **Carte à la DA du restaurant** : logo (les couleurs en sont tirées), photo d'en-tête, 8 ambiances, couleurs, 7 polices, présentation, coins, titre, taille du texte, phrase ; aperçu en direct et annulation. Contrastes corrigés tout seuls. Le lien du QR code emporte le style, pas le logo ni la photo.
 - **Habillage** : `pro.css` ne concerne que l'espace restaurateur à l'écran ; `style.css` sert à l'accueil, à la carte client et à l'impression.
 - Données d'exemple ; les prix des ingrédients sont fictifs.
 - L'import photo, le scan de code-barres et la lecture de facture sont simulés.
