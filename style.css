@@ -233,7 +233,7 @@ p.label { font: 600 var(--text-lg)/1.2 var(--font-display); color: var(--color-i
 table.matrix { min-width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .matrix th, .matrix td { padding: var(--space-xs) var(--space-2xs); border-bottom: var(--rule-hair) solid var(--color-rule); text-align: center; }
 .matrix thead th { min-width: 64px; border-bottom: var(--rule-bar) solid var(--color-rule-2); font: 500 var(--text-sm)/1.15 var(--font-body); color: var(--color-muted); vertical-align: bottom; }
-.matrix th.dish { position: sticky; left: 0; z-index: var(--z-base); min-width: 150px; max-width: 200px; padding-inline: var(--space-sm); background: var(--color-sheet); border-right: var(--rule-hair) solid var(--color-rule); text-align: left; font: 500 var(--text-md)/1.25 var(--font-body); color: var(--color-ink); }
+.matrix th.dish { display: table-cell; position: sticky; left: 0; z-index: var(--z-base); min-width: 150px; max-width: 200px; padding-inline: var(--space-sm); background: var(--color-sheet); border-right: var(--rule-hair) solid var(--color-rule); text-align: left; font: 500 var(--text-md)/1.25 var(--font-body); color: var(--color-ink); }
 .matrix thead th.dish { font: 500 var(--text-sm)/1.15 var(--font-body); color: var(--color-muted); }
 .matrix tbody tr:hover td, .matrix tbody tr:hover th.dish { background: var(--color-paper-2); }
 
@@ -355,4 +355,29 @@ body.locked .wrap, body.locked .tabs { display: none; }
   @keyframes pulse { to { opacity: .5; } }
   .rc > .sk { visibility: visible; animation: relay .55s var(--ease-in-out) both; }
   @keyframes relay { from { clip-path: inset(0); } to { clip-path: inset(0 0 0 100%); visibility: hidden; } }
+}
+
+/* Pictogrammes des allergènes */
+.ico { display: inline-block; flex: none; width: 1.15em; height: 1.15em; vertical-align: -0.22em; margin-right: var(--space-2xs); }
+.toggle .ico { margin-right: 0; }
+.matrix thead th .ico, .ledger thead th .ico { display: block; width: 20px; height: 20px; margin: 0 auto var(--space-2xs); color: var(--color-ink); }
+
+/* Impression du tableau des allergènes : A4 paysage, clair, sans les menus */
+.print-only { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  :root { --color-paper: #fff; --color-sheet: #fff; --color-ink: #000; --color-ink-2: #000; --color-muted: #333; --color-rule: #999; --color-rule-2: #000; }
+  body.pro { padding: 0; font-size: 11pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pro .top, .pro .intro, .pro .tabs, .pro #sheet-root, .pro #toast-root, .no-print { display: none !important; }
+  .print-only { display: block; }
+  .pro .wrap { max-width: none; padding: 0; gap: 8px; }
+  .pro h2 { font-size: 20pt; }
+  .table-scroll { overflow: visible; }
+  table.matrix { width: 100%; font-size: 9pt; }
+  .matrix thead th { min-width: 0; padding: 4px 2px; font-size: 8pt; }
+  .matrix thead th .ico { width: 16px; height: 16px; }
+  .matrix th.dish { position: static; min-width: 0; max-width: none; font-size: 10pt; }
+  .matrix td { padding: 4px 2px; }
+  .mark { width: 18px; height: 18px; }
+  tr { break-inside: avoid; }
 }

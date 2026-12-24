@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#C8CED5">
 <meta name="description" content="Espace restaurateur de la maquette Carte Claire : recettes, tableau des allergènes, carte client et marges.">
 <title>Carte Claire · Restaurateur</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body class="locked app pro">
 <div class="gate" id="gate">
@@ -44,13 +44,13 @@
 <div id="toast-root"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="commun.js"></script>
+<script src="commun.js?v=3"></script>
 <script>
 (function () {
   "use strict";
 
   // ---------- Référentiels (partagés avec la carte client) ----------
-  var ALLERGENES = CC.ALLERGENES, A = CC.A, UI = CC.UI;
+  var ALLERGENES = CC.ALLERGENES, A = CC.A, UI = CC.UI, ico = CC.ico;
 
   // Base d'ingrédients courants : allergènes usuels et prix d'EXEMPLE (à remplacer par les vrais prix)
   function ING(id, nom, unite, prix, al) { return { id: id, nom: nom, unite: unite, prix: prix, al: al || [] }; }
@@ -108,26 +108,26 @@
       lang: "fr",
       ingredients: JSON.parse(JSON.stringify(BASE)),
       recettes: [
-        { id: "r1", nom: "Velouté de champignons", noms: { en: "Mushroom velouté", de: "Champignon-Cremesuppe", it: "Vellutata di funghi" }, prix: 9,
+        { id: "r1", nom: "Velouté de champignons", noms: { en: "Mushroom velouté", de: "Champignon-Cremesuppe", it: "Vellutata di funghi", es: "Crema de champiñones" }, prix: 9,
           lignes: [L("champignon", 0.15), L("oignon", 0.03), L("beurre", 0.015), L("creme", 0.04), L("celeri", 0.02)],
           traces: [], tracesNote: "",
-          variante: { fr: "Sans crème ni beurre, cuit à l'huile d'olive", en: "Without cream or butter, cooked in olive oil", de: "Ohne Sahne und Butter, mit Olivenöl gekocht", it: "Senza panna né burro, cotto con olio d'oliva", retire: ["lait"] }, statut: "ok" },
-        { id: "r2", nom: "Moules marinières, frites", noms: { en: "Mussels marinière with fries", de: "Miesmuscheln Marinière mit Pommes", it: "Cozze alla marinara con patatine" }, prix: 17,
+          variante: { fr: "Sans crème ni beurre, cuit à l'huile d'olive", en: "Without cream or butter, cooked in olive oil", de: "Ohne Sahne und Butter, mit Olivenöl gekocht", it: "Senza panna né burro, cotto con olio d'oliva", es: "Sin nata ni mantequilla, cocinado con aceite de oliva", retire: ["lait"] }, statut: "ok" },
+        { id: "r2", nom: "Moules marinières, frites", noms: { en: "Mussels marinière with fries", de: "Miesmuscheln Marinière mit Pommes", it: "Cozze alla marinara con patatine", es: "Mejillones a la marinera con patatas fritas" }, prix: 17,
           lignes: [L("moules", 0.45), L("vin_blanc", 0.05), L("oignon", 0.03), L("beurre", 0.01), L("creme", 0.03), L("pdt", 0.25), L("huile_tournesol", 0.03)],
           traces: ["poissons", "gluten"], tracesNote: "Frites cuites dans la friteuse commune (poisson pané)",
-          variante: { fr: "", en: "", de: "", it: "", retire: [] }, statut: "ok" },
-        { id: "r3", nom: "Saumon, beurre blanc, légumes de saison", noms: { en: "Salmon, beurre blanc, seasonal vegetables", de: "Lachs, Beurre blanc, Saisongemüse", it: "Salmone, beurre blanc, verdure di stagione" }, prix: 22,
+          variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, statut: "ok" },
+        { id: "r3", nom: "Saumon, beurre blanc, légumes de saison", noms: { en: "Salmon, beurre blanc, seasonal vegetables", de: "Lachs, Beurre blanc, Saisongemüse", it: "Salmone, beurre blanc, verdure di stagione", es: "Salmón, beurre blanc, verduras de temporada" }, prix: 22,
           lignes: [L("saumon", 0.16), L("beurre", 0.03), L("vin_blanc", 0.03), L("courgette", 0.12), L("carotte", 0.08), L("citron", 0.5)],
           traces: [], tracesNote: "",
-          variante: { fr: "Sans beurre blanc, avec un filet d'huile d'olive", en: "Without beurre blanc, with a drizzle of olive oil", de: "Ohne Beurre blanc, mit etwas Olivenöl", it: "Senza beurre blanc, con un filo d'olio d'oliva", retire: ["lait", "sulfites"] }, statut: "ok" },
-        { id: "r4", nom: "Tagliatelles au pesto maison", noms: { en: "Tagliatelle with homemade pesto", de: "Tagliatelle mit hausgemachtem Pesto", it: "Tagliatelle al pesto della casa" }, prix: 15,
+          variante: { fr: "Sans beurre blanc, avec un filet d'huile d'olive", en: "Without beurre blanc, with a drizzle of olive oil", de: "Ohne Beurre blanc, mit etwas Olivenöl", it: "Senza beurre blanc, con un filo d'olio d'oliva", es: "Sin beurre blanc, con un chorrito de aceite de oliva", retire: ["lait", "sulfites"] }, statut: "ok" },
+        { id: "r4", nom: "Tagliatelles au pesto maison", noms: { en: "Tagliatelle with homemade pesto", de: "Tagliatelle mit hausgemachtem Pesto", it: "Tagliatelle al pesto della casa", es: "Tagliatelle al pesto casero" }, prix: 15,
           lignes: [L("pates", 0.12), L("basilic", 0.5), L("parmesan", 0.03), L("huile_olive", 0.03), L("noisettes", 0.02), L("ail", 0.005)],
           traces: [], tracesNote: "",
-          variante: { fr: "Pesto sans noisettes", en: "Pesto without hazelnuts", de: "Pesto ohne Haselnüsse", it: "Pesto senza nocciole", retire: ["fruits_coque"] }, statut: "ok" },
-        { id: "r5", nom: "Moelleux au chocolat", noms: { en: "Chocolate fondant", de: "Schokoladen-Fondant", it: "Tortino al cioccolato" }, prix: 8,
+          variante: { fr: "Pesto sans noisettes", en: "Pesto without hazelnuts", de: "Pesto ohne Haselnüsse", it: "Pesto senza nocciole", es: "Pesto sin avellanas", retire: ["fruits_coque"] }, statut: "ok" },
+        { id: "r5", nom: "Moelleux au chocolat", noms: { en: "Chocolate fondant", de: "Schokoladen-Fondant", it: "Tortino al cioccolato", es: "Coulant de chocolate" }, prix: 8,
           lignes: [L("chocolat", 0.06), L("beurre", 0.04), L("oeuf", 1.5), L("sucre", 0.04), L("farine", 0.015)],
           traces: ["fruits_coque"], tracesNote: "Préparé à côté des desserts aux noisettes",
-          variante: { fr: "", en: "", de: "", it: "", retire: [] }, statut: "ok" }
+          variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, statut: "ok" }
       ],
       maj: new Date().toISOString().slice(0, 10)
     };
@@ -138,6 +138,7 @@
   var state;
   try { state = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { state = null; }
   if (!state || !state.recettes) state = SAMPLE();
+  CC.completer(state.recettes);
   var tab = "recettes";
   try { var t0 = (location.hash || "").replace("#", ""); if (["recettes", "allergenes", "carte", "marges"].indexOf(t0) >= 0) tab = t0; } catch (e) {}
   var clientSel = []; // jamais enregistré : reste en mémoire seulement
@@ -311,8 +312,8 @@
 
   function chipsFor(r) {
     var c = contient(r), t = traces(r), h = "";
-    c.forEach(function (x) { h += '<span class="chip">' + esc(A[x].fr) + "</span>"; });
-    t.forEach(function (x) { h += '<span class="chip trace">Traces : ' + esc(A[x].fr) + "</span>"; });
+    c.forEach(function (x) { h += '<span class="chip">' + ico(x) + esc(A[x].fr) + "</span>"; });
+    t.forEach(function (x) { h += '<span class="chip trace">' + ico(x) + 'Traces : ' + esc(A[x].fr) + "</span>"; });
     if (!c.length && !t.length) h = '<span class="chip none">Aucun allergène à déclarer</span>';
     return h;
   }
@@ -342,10 +343,11 @@
 
   function vAllergenes() {
     var h = '<div class="row" style="justify-content:space-between;align-items:baseline"><h2>Tableau des allergènes</h2><span class="muted small">Mis à jour le <span class="num">' + frDate(state.maj) + "</span></span></div>";
-    h += '<p class="small muted">Document écrit à tenir à disposition des clients pour les 14 allergènes à déclaration obligatoire. Il se met à jour tout seul quand une recette change.</p>';
+    h += '<p class="print-only"><b>' + esc(state.resto) + '</b></p>';
+    h += '<p class="small muted no-print">Document écrit à tenir à disposition des clients pour les 14 allergènes à déclaration obligatoire. Il se met à jour tout seul quand une recette change.</p>';
     h += '<div class="legend"><span><span class="mark c" aria-hidden="true">●</span> Contient</span><span><span class="mark t" aria-hidden="true">!</span> Traces possibles</span></div>';
     h += '<div class="table-scroll"><table class="matrix"><thead><tr><th class="dish" scope="col">Plat</th>';
-    ALLERGENES.forEach(function (a) { h += '<th scope="col" title="' + esc(a.long || a.fr) + '">' + esc(a.fr) + "</th>"; });
+    ALLERGENES.forEach(function (a) { h += '<th scope="col" title="' + esc(a.long || a.fr) + '">' + ico(a.c) + esc(a.fr) + "</th>"; });
     h += "</tr></thead><tbody>";
     state.recettes.forEach(function (r) {
       var c = contient(r), t = traces(r);
@@ -357,7 +359,10 @@
       h += "</tr>";
     });
     h += "</tbody></table></div>";
-    h += '<p class="small muted">Dans la vraie version : export PDF à imprimer et afficher, avec la date de mise à jour.</p>';
+    h += '<p class="print-only"><b>Signalez votre allergie au personnel avant de commander.</b></p>';
+    h += '<div class="row no-print"><button class="btn primary" data-act="print">Imprimer le tableau des allergènes</button></div>';
+    h += '<p class="small muted no-print">Une page A4 en paysage, avec le nom du restaurant et la date de mise à jour. Sur iPhone, l\'écran d\'impression permet aussi de l\'enregistrer en PDF. Vérifie tes fiches avant d\'imprimer.</p>';
+    h += '<p class="small muted">Pictogrammes : <a href="https://github.com/menuella/food-safety" target="_blank" rel="noopener">menuella/food-safety</a> (licence MIT).</p>';
     return h;
   }
 
@@ -369,7 +374,7 @@
       maj: state.maj,
       plats: state.recettes.map(function (r) {
         return { nom: r.nom, noms: r.noms || {}, prix: r.prix, contient: contient(r), traces: traces(r),
-          variante: { fr: r.variante.fr || "", en: r.variante.en || "", de: r.variante.de || "", it: r.variante.it || "", retire: (r.variante.retire || []).slice() } };
+          variante: { fr: r.variante.fr || "", en: r.variante.en || "", de: r.variante.de || "", it: r.variante.it || "", es: r.variante.es || "", retire: (r.variante.retire || []).slice() } };
       })
     };
   }
@@ -444,7 +449,7 @@
   function openEditor(id) {
     document.getElementById("toast-root").innerHTML = "";
     var r = id ? state.recettes.filter(function (x) { return x.id === id; })[0] : null;
-    draft = r ? JSON.parse(JSON.stringify(r)) : { id: "r" + Date.now(), nom: "", noms: {}, prix: 12, lignes: [], traces: [], tracesNote: "", variante: { fr: "", en: "", de: "", it: "", retire: [] }, statut: "ok", _new: true };
+    draft = r ? JSON.parse(JSON.stringify(r)) : { id: "r" + Date.now(), nom: "", noms: {}, prix: 12, lignes: [], traces: [], tracesNote: "", variante: { fr: "", en: "", de: "", it: "", es: "", retire: [] }, statut: "ok", _new: true };
     draftConfirmDelete = false;
     renderSheet();
   }
@@ -485,8 +490,8 @@
     h += "</div></div>";
 
     h += '<div class="live"><p class="label">Résultat</p><div class="chips">' + (c.length || t.length ? "" : '<span class="chip none">Aucun allergène à déclarer</span>');
-    c.forEach(function (x) { h += '<span class="chip">' + esc(A[x].fr) + "</span>"; });
-    t.forEach(function (x) { h += '<span class="chip trace">Traces : ' + esc(A[x].fr) + "</span>"; });
+    c.forEach(function (x) { h += '<span class="chip">' + ico(x) + esc(A[x].fr) + "</span>"; });
+    t.forEach(function (x) { h += '<span class="chip trace">' + ico(x) + 'Traces : ' + esc(A[x].fr) + "</span>"; });
     h += '</div><div class="meta"><span>Coût matière <span class="num">' + eur(cout(r)) + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + pct(rr) + '</span><span>Prix minimum pour tenir ' + state.cible + ' % : <span class="num">' + eur(conseille(r)) + "</span></span></div></div>";
 
     h += '<div class="row" style="justify-content:space-between"><button class="btn primary" data-act="save"' + (r.nom.trim() && r.lignes.length ? "" : " disabled") + ">Enregistrer la fiche</button>";
@@ -520,6 +525,7 @@
     if (act === "search") { if (!searchOpen) setSearch(true); else document.getElementById("search").focus(); }
     if (act === "search-close") setSearch(false);
     if (act === "lang") { state.lang = b.dataset.lang; save(); render(); }
+    if (act === "print") window.print();
     if (act === "inv-apply") {
       var n = 0;
       pendingInvoice.forEach(function (p) { if (p.ok) { ing(p.id).prix = p.prix; n++; } });
@@ -545,7 +551,7 @@
     if (el.id === "import-photo" && el.files && el.files.length) {
       var r = { id: "r" + Date.now(), nom: "Salade de chèvre chaud, miel et noisettes", noms: {}, prix: 14,
         lignes: [L("salade", 0.08), L("chevre", 0.08), L("pain", 0.04), L("miel", 0.01), L("noisettes", 0.015), L("huile_olive", 0.015), L("vinaigre", 0.005), L("moutarde", 0.003)],
-        traces: [], tracesNote: "", variante: { fr: "Sans noisettes", en: "", de: "", it: "", retire: ["fruits_coque"] }, statut: "a_verifier" };
+        traces: [], tracesNote: "", variante: { fr: "Sans noisettes", en: "", de: "", it: "", es: "", retire: ["fruits_coque"] }, statut: "a_verifier" };
       query = ""; searchOpen = false;
       startLoad("carte", function () {
         state.recettes.unshift(r); touch(); arriveId = r.id; render(); arriveId = null; toast("Recette pré-remplie : à vérifier");
@@ -582,7 +588,7 @@
       if (i >= 0) {
         var avant = state.recettes[i];
         if (avant.nom !== clean.nom) clean.noms = {};
-        if ((avant.variante.fr || "") !== (clean.variante.fr || "")) { clean.variante.en = ""; clean.variante.de = ""; clean.variante.it = ""; }
+        if ((avant.variante.fr || "") !== (clean.variante.fr || "")) { clean.variante.en = ""; clean.variante.de = ""; clean.variante.it = ""; clean.variante.es = ""; }
       }
       if (i >= 0) state.recettes[i] = clean; else state.recettes.unshift(clean);
       touch(); closeEditor(); render(); toast("Fiche enregistrée");
