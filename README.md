@@ -16,9 +16,12 @@ La carte client ne reçoit que les plats, leurs prix de vente et leurs allergèn
 - **TVA** : 10 % sur place et 20 % sur l'alcool par défaut, réglables dans Marges.
 - **Ventes** : quantités par service (midi, soir), dans l'ordre du ticket de caisse, avec contrôle sur le total du ticket. Prix et coûts sont figés au moment de la saisie. Résultats par jour, 7 ou 30 jours ; les conseils comparent les plats d'une même famille.
 - **Sauvegarde** : un fichier JSON à garder ou à restaurer sur un autre appareil. Un fichier incomplet est refusé, pour ne jamais perdre un allergène en silence.
+- **Sans réseau** : après une première visite en ligne de l'espace restaurateur, toutes les pages s'ouvrent hors ligne (`sw.js`) et l'appli s'installe sur l'écran d'accueil. À chaque mise en ligne : augmenter `V` dans `sw.js` et les `?v=` des pages et de `style.css`.
+- **Habillage** : `pro.css` ne concerne que l'espace restaurateur à l'écran ; `style.css` sert à l'accueil, à la carte client et à l'impression.
 - Données d'exemple ; les prix des ingrédients sont fictifs.
 - L'import photo, le scan de code-barres et la lecture de facture sont simulés.
 - Le code d'accès est une démonstration, pas une vraie protection : la vraie version aura des comptes avec mot de passe.
 - Chaque visiteur garde ses saisies dans son propre navigateur : rien n'est envoyé ni partagé.
 - Pictogrammes des allergènes : [menuella/food-safety](https://github.com/menuella/food-safety) (licence MIT, texte dans `commun.js`).
 - Carte aux couleurs du restaurant (ambiances, couleurs, police, logo, phrase d'accueil) : le QR code et le lien transportent le nom et le style, pas le logo ni les plats.
+- QR code : [qrcodejs](https://github.com/davidshimjs/qrcodejs) (licence MIT, texte dans qrcode-LICENSE.txt).
