@@ -36,11 +36,11 @@
   function ico(c) { return ICONS[c] ? '<svg class="ico" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">' + ICONS[c] + "</svg>" : ""; }
 
   var UI = {
-    fr: { title: "Notre carte", choose: "Je suis allergique ou intolérant à :", ok: "Plats que vous pouvez choisir", all: "Tous nos plats", none: "Aucun plat ne convient à votre sélection.", hidden: "Plats qui ne conviennent pas", contains: "Contient", traces: "Peut contenir des traces de", onRequest: "Possible sur demande", free: "Sans allergène à déclarer", warn: "Signalez toujours votre allergie au personnel avant de commander.", privacy: "Vos choix restent sur votre téléphone : rien n'est enregistré." },
-    en: { title: "Our menu", choose: "I am allergic or intolerant to:", ok: "Dishes you can choose", all: "All our dishes", none: "No dish matches your selection.", hidden: "Dishes that are not suitable", contains: "Contains", traces: "May contain traces of", onRequest: "Possible on request", free: "No allergen to declare", warn: "Always tell the staff about your allergy before ordering.", privacy: "Your choices stay on your phone: nothing is saved." },
-    de: { title: "Unsere Karte", choose: "Ich bin allergisch oder unverträglich gegen:", ok: "Gerichte, die Sie wählen können", all: "Alle unsere Gerichte", none: "Kein Gericht passt zu Ihrer Auswahl.", hidden: "Nicht geeignete Gerichte", contains: "Enthält", traces: "Kann Spuren enthalten von", onRequest: "Auf Anfrage möglich", free: "Keine deklarationspflichtigen Allergene", warn: "Bitte informieren Sie das Personal vor der Bestellung über Ihre Allergie.", privacy: "Ihre Auswahl bleibt auf Ihrem Telefon: Es wird nichts gespeichert." },
-    it: { title: "Il nostro menu", choose: "Sono allergico o intollerante a:", ok: "Piatti che puoi scegliere", all: "Tutti i nostri piatti", none: "Nessun piatto è adatto alla tua selezione.", hidden: "Piatti non adatti", contains: "Contiene", traces: "Può contenere tracce di", onRequest: "Possibile su richiesta", free: "Nessun allergene da dichiarare", warn: "Segnala sempre la tua allergia al personale prima di ordinare.", privacy: "Le tue scelte restano sul tuo telefono: non viene salvato nulla." },
-    es: { title: "Nuestra carta", choose: "Soy alérgico o intolerante a:", ok: "Platos que puede elegir", all: "Todos nuestros platos", none: "Ningún plato se ajusta a su selección.", hidden: "Platos no adecuados", contains: "Contiene", traces: "Puede contener trazas de", onRequest: "Posible a petición", free: "Sin alérgenos que declarar", warn: "Informe siempre al personal de su alergia antes de pedir.", privacy: "Sus elecciones se quedan en su teléfono: no se guarda nada." }
+    fr: { title: "Notre carte", choose: "Je suis allergique ou intolérant à :", ok: "Plats que vous pouvez choisir", check: "À vérifier avec le personnel", all: "Tous nos plats", none: "Aucun plat ne convient à votre sélection.", hidden: "Plats qui ne conviennent pas", contains: "Contient", traces: "Peut contenir des traces de", onRequest: "Possible sur demande", free: "Sans allergène à déclarer", warn: "Signalez toujours votre allergie au personnel avant de commander.", privacy: "Vos choix restent sur votre téléphone : rien n'est enregistré." },
+    en: { title: "Our menu", choose: "I am allergic or intolerant to:", ok: "Dishes you can choose", check: "Please check with the staff", all: "All our dishes", none: "No dish matches your selection.", hidden: "Dishes that are not suitable", contains: "Contains", traces: "May contain traces of", onRequest: "Possible on request", free: "No allergen to declare", warn: "Always tell the staff about your allergy before ordering.", privacy: "Your choices stay on your phone: nothing is saved." },
+    de: { title: "Unsere Karte", choose: "Ich bin allergisch oder unverträglich gegen:", ok: "Gerichte, die Sie wählen können", check: "Bitte beim Personal nachfragen", all: "Alle unsere Gerichte", none: "Kein Gericht passt zu Ihrer Auswahl.", hidden: "Nicht geeignete Gerichte", contains: "Enthält", traces: "Kann Spuren enthalten von", onRequest: "Auf Anfrage möglich", free: "Keine deklarationspflichtigen Allergene", warn: "Bitte informieren Sie das Personal vor der Bestellung über Ihre Allergie.", privacy: "Ihre Auswahl bleibt auf Ihrem Telefon: Es wird nichts gespeichert." },
+    it: { title: "Il nostro menu", choose: "Sono allergico o intollerante a:", ok: "Piatti che puoi scegliere", check: "Da verificare con il personale", all: "Tutti i nostri piatti", none: "Nessun piatto è adatto alla tua selezione.", hidden: "Piatti non adatti", contains: "Contiene", traces: "Può contenere tracce di", onRequest: "Possibile su richiesta", free: "Nessun allergene da dichiarare", warn: "Segnala sempre la tua allergia al personale prima di ordinare.", privacy: "Le tue scelte restano sul tuo telefono: non viene salvato nulla." },
+    es: { title: "Nuestra carta", choose: "Soy alérgico o intolerante a:", ok: "Platos que puede elegir", check: "Consulte con el personal", all: "Todos nuestros platos", none: "Ningún plato se ajusta a su selección.", hidden: "Platos no adecuados", contains: "Contiene", traces: "Puede contener trazas de", onRequest: "Posible a petición", free: "Sin alérgenos que declarar", warn: "Informe siempre al personal de su alergia antes de pedir.", privacy: "Sus elecciones se quedan en su teléfono: no se guarda nada." }
   };
   // Étapes d'un menu et mots de la carte, dans les 5 langues
   var ETAPES = {
@@ -99,6 +99,8 @@
       return { d: d, fini: d.epuise === true && data.jourEpuise === jourService(), bloque: bloque, variante: bloque.length > 0 && !!v.fr && bloque.every(function (x) { return rv.indexOf(x) >= 0; }), tr: d.traces.filter(function (x) { return !sel.length || sel.indexOf(x) >= 0; }) };
     }
     function va(o) { return !o.bloque.length || o.variante; }
+    // Traces d'un allergène coché : ni conseillé ni exclu, à voir avec le personnel
+    function sur(o) { return va(o) && !(sel.length && o.tr.length); }
     function noms(l) { return esc(l.map(function (x) { return aName(x, lang); }).join(", ")); }
     function ligne(o) {
       var d = o.d, t = '<div class="dish' + (o.fini ? " fini" : "") + '"><div class="dish-line"><span class="dish-n">' + esc(nomPlat(d, lang)) + (d.contient.length ? ' <sup class="codes">' + codes(d.contient) + "</sup>" : "") + '</span><span class="lead" aria-hidden="true"></span>' + (o.fini ? '<span class="badge-fini">' + esc(mots.fini) + "</span>" : '<span class="num">' + eur(d.prix) + "</span>") + "</div>";
@@ -109,7 +111,7 @@
     }
     var tous = data.plats.map(juger), noList = tous.filter(function (o) { return !va(o); });
     var section = function (cat) { return tous.filter(function (o) { return (o.d.cat === "boisson") === cat; }); };
-    var plats = section(false), verres = section(true), okList = plats.filter(va), okVerres = verres.filter(va), dispo = function (o) { return va(o) && !o.fini; }, nbDispo = plats.filter(dispo).length;
+    var plats = section(false), verres = section(true), okList = plats.filter(sur), okVerres = verres.filter(sur), doute = tous.filter(function (o) { return va(o) && !sur(o); }), dispo = function (o) { return va(o) && !o.fini; }, net = function (o) { return sur(o) && !o.fini; }, nbDispo = plats.filter(net).length;
     if ((data.menus || []).length) {
       h += '<p class="menu-rule"><span>' + esc(mots.menus) + "</span></p><div>";
       data.menus.forEach(function (m) {
@@ -133,7 +135,8 @@
     h += '<p class="menu-rule"><span>' + esc(sel.length ? u.ok : u.all) + (sel.length ? " · " + nbDispo + "/" + plats.length : "") + "</span></p><div>";
     if (!nbDispo) h += '<p class="note bad">' + esc(u.none) + "</p>";
     h += okList.map(ligne).join("") + "</div>";
-    if (okVerres.length) h += '<p class="menu-rule"><span>' + esc(mots.boissons) + (sel.length ? " · " + verres.filter(dispo).length + "/" + verres.length : "") + "</span></p><div>" + okVerres.map(ligne).join("") + "</div>";
+    if (okVerres.length) h += '<p class="menu-rule"><span>' + esc(mots.boissons) + (sel.length ? " · " + verres.filter(net).length + "/" + verres.length : "") + "</span></p><div>" + okVerres.map(ligne).join("") + "</div>";
+    if (doute.length) h += '<p class="menu-rule"><span>' + esc(u.check) + " · " + doute.length + "</span></p><div>" + doute.map(ligne).join("") + "</div>";
     if (noList.length) {
       h += "<details><summary>" + esc(u.hidden) + " (" + noList.length + ")</summary><div>";
       noList.forEach(function (o) {

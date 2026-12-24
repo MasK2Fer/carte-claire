@@ -20,8 +20,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <title>Carte Claire · Restaurateur</title>
-<link rel="stylesheet" href="style.css?v=13">
-<link rel="stylesheet" href="pro.css?v=13" media="screen">
+<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="pro.css?v=14" media="screen">
 </head>
 <body class="locked app pro">
 <div class="gate" id="gate">
@@ -44,10 +44,12 @@
     </div>
     <span class="demo-tag">Démo</span>
   </header>
-  <main id="view" class="wrap" aria-live="polite"></main>
+  <h1 class="visually-hidden">Carte Claire, espace restaurateur</h1>
+  <main id="view" class="wrap"></main>
   <footer class="pied no-print">
   <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur et mettent à jour la carte client sur ce même téléphone.</p>
   <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
+    <li><b>24 décembre 2026</b> : sur la carte client, un plat avec des traces possibles de l’allergène coché passe dans « À vérifier avec le personnel ». Textes plus gros, et une fiche modifiée ne se ferme plus sans confirmation.</li>
     <li><b>24 décembre 2026</b> : accès direct par lien ou QR code, et nouveautés reçues tout de suite, sans rien réinstaller.</li>
     <li><b>24 décembre 2026</b> : décompte des plats en direct dans l’onglet Service. Un plat épuisé est signalé sur la carte client, et les assiettes servies remplissent les ventes.</li>
     <li><b>24 décembre 2026</b> : carte client à ton image (logo, photo, couleurs, polices, présentation) avec aperçu en direct, et un guide pour démarrer.</li>
@@ -74,8 +76,8 @@
 <div id="toast-root"></div>
 <button id="maj" class="maj no-print" type="button" hidden><span>Nouvelle version prête</span><b>Mettre à jour</b></button>
 
-<script src="qrcode.min.js?v=13"></script>
-<script src="commun.js?v=13"></script>
+<script src="qrcode.min.js?v=14"></script>
+<script src="commun.js?v=14"></script>
 <script>
 (function () {
   "use strict";
@@ -1183,6 +1185,26 @@
   function openPrep() { openEditor(null); draft.id = "p" + Date.now(); draft.prep = true; draft.rendement = 1; draft.unite = "kg"; renderSheet(); }
   function openBoisson() { openEditor(null); draft.cat = "boisson"; draft.prix = 5; renderSheet(); }
   function pret() { return !!(draft.nom.trim() && draft.lignes.length && (!draft.prep || draft.rendement > 0)); }
+  // Fermer une fiche modifiée demande confirmation : rien ne se perd par un appui à côté
+  var DEPART = new WeakMap(), feuille = document.getElementById("sheet-root"), retour = null;
+  function suivre(o) { if (o && !DEPART.has(o)) DEPART.set(o, JSON.stringify(o)); }
+  function quitter(fermer) {
+    var o = fi || fm || draft;
+    if (!o || !DEPART.has(o) || DEPART.get(o) === JSON.stringify(o)) { fermer(); return; }
+    if (document.getElementById("quitter")) return;
+    var d = document.createElement("div"); d.id = "quitter"; d.className = "confirm"; d.setAttribute("role", "alertdialog"); d.setAttribute("aria-label", "Fermer sans enregistrer ?");
+    d.innerHTML = '<b>Fermer sans enregistrer ?</b><span class="small">Tes changements sur cette fiche seront perdus.</span><div class="row"><button class="btn" type="button">Continuer</button><button class="btn danger" type="button">Fermer sans enregistrer</button></div>';
+    var b = d.querySelectorAll("button"); b[0].onclick = function (e) { e.stopPropagation(); d.remove(); }; b[1].onclick = function (e) { e.stopPropagation(); fermer(); };
+    feuille.querySelector(".sheet-head").after(d); d.scrollIntoView({ block: "center" }); b[0].focus();
+  }
+  // Fiche ouverte : le clavier et le lecteur d'écran restent dedans, puis reviennent à la ligne de départ
+  new MutationObserver(function () {
+    var s = feuille.querySelector(".sheet"), ouvert = !!s; suivre(draft); suivre(fi); suivre(fm);
+    document.querySelectorAll("body > .wrap, body > .tabs, body > .side-brand").forEach(function (x) { x.inert = ouvert; });
+    if (ouvert && !feuille.contains(document.activeElement)) { s.tabIndex = -1; s.focus({ preventScroll: true }); }
+    if (!ouvert && retour) { var r = document.querySelector('[data-act="' + retour.act + '"][data-id="' + retour.id + '"]'); if (r) r.focus({ preventScroll: true }); retour = null; }
+  }).observe(feuille, { childList: true });
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("#view [data-act][data-id]"); if (b && !feuille.firstChild) retour = { act: b.dataset.act, id: b.dataset.id }; }, true);
   function closeEditor() { draft = null; fi = null; fm = null; document.getElementById("sheet-root").innerHTML = ""; }
   function ligneDetail(l, g) {
     var a = achat(l, g);
@@ -1309,7 +1331,7 @@
     poser(h + "</div></div></div>");
   }
   function clicIng(act) {
-    if (act === "close" || act === "sheet-bg") closeIng();
+    if (act === "close" || act === "sheet-bg") quitter(closeIng);
     if (act === "i-del") { fi.sur = true; renderIng(); }
     if (act === "i-del-no") { fi.sur = false; renderIng(); }
     if (act === "i-del-yes") { state.ingredients = state.ingredients.filter(function (g) { return g.id !== fi.id; }); touch(); closeIng(); render(); toast("Ingrédient supprimé"); }
@@ -1375,7 +1397,7 @@
     poser(h + "</div></div></div>");
   }
   function clicFormule(act, b) {
-    if (act === "close" || act === "sheet-bg") closeEditor();
+    if (act === "close" || act === "sheet-bg") quitter(closeEditor);
     if (act === "m-etape") { var pris = fm.etapes.map(function (e) { return e.type; }); fm.etapes.push({ type: Object.keys(CC.ETAPES).filter(function (k) { return pris.indexOf(k) < 0; })[0] || "plat", choix: [] }); renderSheet(); }
     if (act === "m-del-etape") { fm.etapes.splice(+b.dataset.i, 1); renderSheet(); }
     if (act === "m-del") { var e = fm.etapes[+b.dataset.i]; e.choix = e.choix.filter(function (x) { return x !== b.dataset.id; }); renderSheet(); }
@@ -1391,7 +1413,12 @@
   // ---------- Événements ----------
   document.querySelector(".tabs").addEventListener("click", function (e) {
     var b = e.target.closest(".tab"); if (!b) return;
-    tab = b.dataset.tab; confirmReset = false; viderTout = false; rang = null; render(); window.scrollTo(0, 0);
+    tab = b.dataset.tab; try { history.replaceState(null, "", location.pathname + location.search + "#" + tab); } catch (x) {} confirmReset = false; viderTout = false; rang = null; render(); window.scrollTo(0, 0);
+  });
+  document.querySelector(".tabs").addEventListener("keydown", function (e) {
+    var pas = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!pas) return;
+    var l = Array.prototype.slice.call(document.querySelectorAll(".tab")), i = l.indexOf(e.target.closest(".tab")); if (i < 0) return;
+    e.preventDefault(); var n = l[(i + pas + l.length) % l.length]; n.click(); n.focus();
   });
   document.getElementById("resto").addEventListener("input", function (e) { state.resto = e.target.value; save(); majApercu(); });
   document.getElementById("resto").addEventListener("change", drawQR);
@@ -1515,10 +1542,10 @@
       return;
     }
     if (!draft) return;
-    if (e.target.dataset && e.target.dataset.act === "sheet-bg") { closeEditor(); return; }
+    if (e.target.dataset && e.target.dataset.act === "sheet-bg") { quitter(closeEditor); return; }
     var b = e.target.closest("[data-act]"); if (!b) return;
     var act = b.dataset.act;
-    if (act === "close") closeEditor();
+    if (act === "close") quitter(closeEditor);
     if (act === "del-line") { draft.lignes.splice(+b.dataset.i, 1); renderSheet(); }
     if (act === "scan") {
       if (!brut("pesto_bocal")) state.ingredients.push({ id: "pesto_bocal", nom: "Sauce pesto en bocal (exemple scanné)", unite: "kg", prix: 18.00, al: ["lait", "fruits_coque"], src: "Open Food Facts · à confirmer" });
@@ -1602,7 +1629,7 @@
       if (el.checked && j < 0) draft.variante.retire.push(el.value); if (!el.checked && j >= 0) draft.variante.retire.splice(j, 1); renderSheet();
     }
   });
-  document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; if (fi) closeIng(); else if (draft || fm) closeEditor(); });
+  document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; if (fi) quitter(closeIng); else if (draft || fm) quitter(closeEditor); });
 
   // ---------- Accès restaurateur (démonstration) ----------
   function unlock() { document.body.classList.remove("locked"); var g = document.getElementById("gate"); if (g) g.hidden = true; }

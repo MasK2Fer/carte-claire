@@ -8,15 +8,16 @@
 <meta name="description" content="La carte du restaurant avec ses allergènes, en 5 langues : cochez votre allergie, la carte fait le tri.">
 <title>Notre carte · Carte Claire</title>
 <link rel="icon" href="icones/icone-192.png" type="image/png">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body class="app">
 <main class="client-page">
-  <div class="phone" id="carte" aria-live="polite"></div>
+  <div class="phone" id="carte"></div>
+  <p class="visually-hidden" id="etat" role="status"></p>
   <p class="foot" id="exemple" hidden>Plats, prix et allergènes d’exemple, pour montrer le style de la carte.</p>
   <p class="foot">Carte des allergènes réalisée avec Carte Claire · maquette</p>
 </main>
-<script src="commun.js?v=13"></script>
+<script src="commun.js?v=14"></script>
 <script>
 (function () {
   "use strict";
@@ -37,6 +38,9 @@
     document.documentElement.lang = lang;
     box.setAttribute("lang", lang);
     box.innerHTML = CC.carteHTML(data, lang, sel);
+    box.querySelector(".menu-resto").setAttribute("aria-level", "1");
+    // Lecteur d'écran : seulement le résultat du tri, pas toute la carte
+    document.getElementById("etat").textContent = sel.length ? Array.prototype.map.call(box.querySelectorAll(".menu-rule"), function (r) { return r.textContent; }).filter(function (t) { return /\d/.test(t); }).join(". ") : "";
     if (focusId) { var el = document.getElementById(focusId); if (el) el.focus(); }
   }
   box.addEventListener("click", function (e) {
