@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="Carte Claire">
 <meta name="description" content="Espace restaurateur de la maquette Carte Claire : recettes, tableau des allergènes, carte client et marges.">
 <title>Carte Claire · Restaurateur</title>
-<link rel="stylesheet" href="style.css?v=10">
-<link rel="stylesheet" href="pro.css?v=10" media="screen">
+<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="pro.css?v=11" media="screen">
 </head>
 <body class="locked app pro">
 <div class="gate" id="gate">
@@ -39,6 +39,7 @@
   <footer class="pied no-print">
   <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur et mettent à jour la carte client sur ce même téléphone.</p>
   <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
+    <li><b>24 décembre 2026</b> : décompte des plats en direct dans l’onglet Service. Un plat épuisé est signalé sur la carte client, et les assiettes servies remplissent les ventes.</li>
     <li><b>24 décembre 2026</b> : carte client à ton image (logo, photo, couleurs, polices, présentation) avec aperçu en direct, et un guide pour démarrer.</li>
     <li><b>24 décembre 2026</b> : nouvel habillage plus clair, menu à gauche sur ordinateur, utilisation sans réseau et installation sur l’écran d’accueil.</li>
     <li><b>24 décembre 2026</b> : ventes par service, marge du jour et plats qui rapportent le plus.</li>
@@ -55,15 +56,15 @@
   <button class="tab" role="tab" id="tab-recettes" data-tab="recettes" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M5 16.5a3 3 0 0 1 3-3h11M9 8.5h6"/></svg>Recettes</button>
   <button class="tab" role="tab" id="tab-allergenes" data-tab="allergenes" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M10 9.5v10"/><circle cx="15" cy="14.5" r="1.2"/></svg>Allergènes</button>
   <button class="tab" role="tab" id="tab-carte" data-tab="carte" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="3.5" width="11" height="17" rx="2.5"/><path d="M9.5 8h5M9.5 11.5h5M11 17h2"/></svg>Carte client</button>
-  <button class="tab" role="tab" id="tab-ventes" data-tab="ventes" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8.5h5M9.5 12.5h5"/></svg>Ventes</button>
+  <button class="tab" role="tab" id="tab-ventes" data-tab="ventes" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8.5h5M9.5 12.5h5"/></svg>Service</button>
   <button class="tab" role="tab" id="tab-marges" data-tab="marges" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5h15M7 16v-4M12 16V5M17 16V9"/></svg>Marges</button>
 </nav>
 
 <div id="sheet-root"></div>
 <div id="toast-root"></div>
 
-<script src="qrcode.min.js?v=10"></script>
-<script src="commun.js?v=10"></script>
+<script src="qrcode.min.js?v=11"></script>
+<script src="commun.js?v=11"></script>
 <script>
 (function () {
   "use strict";
@@ -184,6 +185,7 @@
     if (!state.cibleB) state.cibleB = 25;
     if (!state.ventes) state.ventes = [];
     if (!state.ordre) state.ordre = [];
+    if (!state.servis) state.servis = {};
     // Famille d'un plat : sert à comparer une entrée avec une entrée. Sans choix : plat.
     state.recettes.forEach(function (x) { if (!boisson(x) && !x.fam) x.fam = x.nom === "Velouté de champignons" ? "entree" : x.nom === "Moelleux au chocolat" ? "dessert" : "plat"; });
     if (state.tvaR == null) state.tvaR = 10;
@@ -425,6 +427,7 @@
     if (tab === "carte") { var cd = v.querySelector(".apercu-cadre"), ht = cd ? cd.scrollTop : 0; v.innerHTML = vCarte(); CC.habiller(document.getElementById("apercu"), state.theme); drawQR(); v.querySelector(".apercu-cadre").scrollTop = ht; }
     if (tab === "ventes") v.innerHTML = vVentes();
     if (tab === "marges") v.innerHTML = vMarges();
+    garderEcran();
   }
 
   function chipsFor(r) {
@@ -598,6 +601,13 @@
         etapes: (Array.isArray(m.etapes) ? m.etapes : []).map(function (e) { return { type: CC.ETAPES.hasOwnProperty(e.type) ? e.type : "plat", choix: (Array.isArray(e.choix) ? e.choix : []).map(function (x) { return T(x, 40); }) }; }) }; }),
       preparations: (Array.isArray(d.preparations) ? d.preparations : []).map(function (r) { var x = fiche(r); x.prep = true; x.rendement = N(r.rendement) || 1; x.unite = U(r.unite); return x; }),
       maj: /^\d{4}-\d\d-\d\d$/.test(d.maj) ? d.maj : new Date().toISOString().slice(0, 10) };
+    // Décompte du jour et assiettes servies : seulement pour des plats présents dans le fichier
+    var Q = function (v) { return Math.round(N(v, 999)); }, ok = function (id) { return !!parId(n.recettes, id); }; n.servis = {};
+    if (d.direct && /^\d{4}-\d\d-\d\d$/.test(d.direct.jour)) {
+      n.direct = { jour: d.direct.jour, q: {}, hier: {}, lance: d.direct.lance === true };
+      n.recettes.forEach(function (x) { var q = (d.direct.q || {})[x.id], hr = (d.direct.hier || {})[x.id]; if (q) n.direct.q[x.id] = { reste: Q(q.reste), depart: Q(q.depart) }; if (hr) n.direct.hier[x.id] = Q(hr); });
+    }
+    Object.keys(d.servis || {}).filter(function (k) { return /^\d{4}-\d\d-\d\d\|(midi|soir)$/.test(k); }).slice(-20).forEach(function (k) { n.servis[k] = {}; Object.keys(d.servis[k] || {}).filter(ok).forEach(function (id) { n.servis[k][id] = Q(d.servis[k][id]); }); });
     // Un ingrédient introuvable ferait disparaître un allergène sans prévenir : on refuse le fichier
     var ids = n.ingredients.concat(n.preparations).map(function (x) { return x.id; });
     if (uniq(ids).length !== ids.length) throw new Error("doublon");
@@ -638,8 +648,9 @@
       theme: state.theme || null,
       lang: state.lang || "fr",
       maj: state.maj,
+      jourEpuise: direct().jour,
       plats: state.recettes.map(function (r) {
-        return { nom: r.nom, noms: r.noms || {}, cat: boisson(r) ? "boisson" : "plat", prix: r.prix, contient: contient(r), traces: traces(r),
+        return { epuise: reste(r.id) === 0, nom: r.nom, noms: r.noms || {}, cat: boisson(r) ? "boisson" : "plat", prix: r.prix, contient: contient(r), traces: traces(r),
           variante: { fr: r.variante.fr || "", en: r.variante.en || "", de: r.variante.de || "", it: r.variante.it || "", es: r.variante.es || "", retire: (r.variante.retire || []).slice() } };
       }),
       menus: state.menus.map(function (m) { // numéros des plats dans la liste ci-dessus
@@ -812,7 +823,7 @@
   // ---------- Ventes par service ----------
   // Une vente garde le prix et le coût du jour : changer une fiche plus tard ne réécrit pas le passé.
   var FAMILLES = { entree: "Entrée", plat: "Plat", dessert: "Dessert", autre: "Autre (fromage, à partager…)" };
-  var SERVICES = { midi: "Midi", soir: "Soir" }, vue = "saisie", periode = 7, rang = null;
+  var SERVICES = { midi: "Midi", soir: "Soir" }, vue = "direct", periode = 7, rang = null;
   function iso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function decale(j, n) { var p = j.split("-"); return iso(new Date(+p[0], p[1] - 1, +p[2] + n, 12)); }
   function maintenant() { // avant 5 h du matin, on est encore dans le service de la veille au soir
@@ -858,7 +869,8 @@
     return h;
   }
   function vVentes() {
-    var h = '<h2>Ventes</h2><div class="seg deux" role="group" aria-label="Affichage"><button id="vv-saisie" data-act="v-vue" data-k="saisie" aria-pressed="' + (vue === "saisie") + '">Saisir un service</button><button id="vv-bilan" data-act="v-vue" data-k="bilan" aria-pressed="' + (vue === "bilan") + '">Résultats</button></div>';
+    var h = '<h2>Service</h2><div class="seg trois" role="group" aria-label="Affichage">' + [["direct", "En direct"], ["saisie", "Ventes"], ["bilan", "Résultats"]].map(function (x) { return '<button id="vv-' + x[0] + '" data-act="v-vue" data-k="' + x[0] + '" aria-pressed="' + (vue === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
+    if (vue === "direct") return h + vDirect();
     if (state.ventes.some(function (v) { return v.ex; })) h += '<div class="alert rappel"><span class="small">Les ventes des jours passés sont des exemples.</span><div class="row"><button class="btn" data-act="v-vider">Effacer les exemples</button></div></div>';
     return h + (vue === "bilan" ? vBilan() : rang ? vRang() : vSaisie());
   }
@@ -869,6 +881,7 @@
     var h = '<div class="grid2 serre"><div class="field"><label class="label" for="v-date">Jour</label><input id="v-date" type="date" max="' + iso(new Date()) + '" value="' + quand.date + '"></div><div class="field"><span class="label" id="v-serv">Service</span><div class="seg deux" role="group" aria-labelledby="v-serv">';
     Object.keys(SERVICES).forEach(function (k) { h += '<button id="vs-' + k + '" data-act="v-service" data-k="' + k + '" aria-pressed="' + (k === quand.service) + '">' + SERVICES[k] + "</button>"; });
     h += '</div></div></div><p class="small muted">Recopie les quantités de ton ticket de caisse : « Suivant » sur le clavier passe à la ligne d\'après. Tout s\'enregistre au fur et à mesure.</p>';
+    h += vReport();
     h += '<div class="row"><button class="btn" data-act="v-rang">' + (state.ordre.length ? "Changer l'ordre" : "Ranger comme mon ticket") + "</button></div>";
     h += '<div class="list ventes">';
     l.forEach(function (a) {
@@ -879,6 +892,100 @@
     if (state.menus.length) h += '<p class="small muted">Menus : compte le nombre de menus vendus, sans recompter leurs plats au-dessus. Leur coût est une moyenne des choix possibles.</p>';
     h += '<div class="field"><label class="label" for="v-ticket">Total TTC du ticket (facultatif)</label><input id="v-ticket" type="number" inputmode="decimal" min="0" step="any" value="' + (v.ticket || "") + '" placeholder="Pour vérifier qu\'il ne manque rien"></div>';
     return h + '<div class="bilan-service" id="v-bilan" role="status">' + bilanService() + "</div>";
+  }
+  // ---------- Décompte en direct ----------
+  // state.direct = { jour, q: { id: { reste, depart } }, lance } : quantités du jour, gardées du midi au soir.
+  // state.servis = { "jour|service": { id: nombre } } : ce qui est parti, pour préremplir les ventes.
+  var gestes = [], ecran = null; // plats touchés, du plus ancien au dernier ; écran gardé allumé
+  function direct() {
+    var j = CC.jourService(), d = state.direct;
+    if (!d || d.jour !== j) { var hier = {}; if (d) Object.keys(d.q).forEach(function (k) { if (d.q[k].depart) hier[k] = d.q[k].depart; }); if (d && !Object.keys(hier).length) hier = d.hier || {}; state.direct = d = { jour: j, q: {}, lance: false, hier: hier }; gestes = []; }
+    return d;
+  }
+  function reste(id) { var x = direct().q[id]; return x ? x.reste : null; }
+  function cleService() { var m = maintenant(); return m.date + "|" + m.service; }
+  function servisDe(cle) { return state.servis[cle] || {}; }
+  function noterServi(id, n) {
+    var cle = cleService(), o = state.servis[cle] || (state.servis[cle] = {});
+    o[id] = Math.max(0, (o[id] || 0) + n); if (!o[id]) delete o[id];
+    if (!Object.keys(o).length) delete state.servis[cle];
+    Object.keys(state.servis).sort().slice(0, -20).forEach(function (k) { delete state.servis[k]; });
+  }
+  function fixer(id, n) { // null : plat non compté
+    var d = direct(); if (n == null) delete d.q[id]; else { n = Math.min(999, Math.max(0, Math.round(n) || 0)); d.q[id] = { reste: n, depart: Math.max(n, n ? 0 : (d.q[id] || {}).depart || 0) }; }
+    gestes = []; save();
+  }
+  function platsDirect() {
+    var o = { entree: 0, plat: 1, autre: 2, dessert: 3 };
+    return state.recettes.map(function (x, i) { return [boisson(x) ? 9 : o[x.fam] == null ? 1 : o[x.fam], i, x]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
+  }
+  function vDirect() {
+    var d = direct(), l = platsDirect();
+    if (!l.length) return '<div class="card"><p>Crée d\'abord tes plats dans Recettes, puis reviens ici pour le service.</p></div>';
+    return d.lance ? vServir(l) : vPreparer(l, d);
+  }
+  function etatPrep(id) { var n = reste(id); return n === 0 ? "Épuisé" : n == null ? "Non compté" : "Portions prêtes"; }
+  function vPreparer(l, d) {
+    var h = '<div class="tete-direct"><div><h3>Combien de portions prêtes ?</h3><p class="small muted">Remplis seulement les plats à surveiller. Laisse vide pour les autres.</p></div></div>';
+    var hier = Object.keys(d.hier || {}).filter(function (k) { return parId(state.recettes, k); });
+    if (hier.length && !Object.keys(d.q).length) h += '<div class="row"><button class="btn" data-act="v-hier">Reprendre les quantités de la dernière fois</button></div>';
+    h += '<div class="list ventes">' + l.map(function (x) {
+      var n = reste(x.id), nom = esc(x.nom), id = esc(x.id);
+      return '<div class="vente prep' + (n === 0 ? " vide" : "") + '"><label for="dq-' + id + '">' + nom + '<span class="small etat">' + etatPrep(x.id) + '</span></label><button class="icon-btn" data-act="v-dmoins" data-id="' + id + '" aria-label="Une portion de moins : ' + nom + '">−</button><input id="dq-' + id + '" data-dq="' + id + '" type="number" inputmode="numeric" enterkeyhint="next" min="0" step="1" placeholder="–" value="' + (n == null ? "" : n) + '"><button class="icon-btn" data-act="v-dplus" data-id="' + id + '" aria-label="Une portion de plus : ' + nom + '">+</button></div>'; }).join("") + "</div>";
+    return h + '<div class="bilan-service"><button class="btn primary large" data-act="v-lancer">' + (Object.keys(servisDe(cleService())).length ? "Revenir au service" : "Lancer le service") + "</button></div>";
+  }
+  function tuile(x) {
+    var n = reste(x.id), s = servisDe(cleService())[x.id] || 0, dep = (direct().q[x.id] || {}).depart;
+    var bas = n === 0 ? "Épuisé" : n == null ? (s > 1 ? "servis" : "servi") : n <= 3 ? "Plus que " + n : "restent sur " + dep;
+    return '<span class="t-nom">' + esc(x.nom) + '</span><span class="t-n num">' + (n == null ? s : n) + '</span><span class="t-bas">' + bas + "</span>";
+  }
+  function classeTuile(id) { var n = reste(id); return "tuile" + (n === 0 ? " vide" : n == null ? " libre" : n <= 3 ? " peu" : ""); }
+  function vServir(l) {
+    var bloc = function (p) { return '<div class="tuiles">' + p.map(function (x) { return '<button class="' + classeTuile(x.id) + '" id="t-' + esc(x.id) + '" data-act="v-servi" data-id="' + esc(x.id) + '">' + tuile(x) + "</button>"; }).join("") + "</div>"; };
+    var p = l.filter(function (x) { return !boisson(x); }), b = l.filter(boisson);
+    var h = '<div class="tete-direct"><div><h3>' + 'Service du ' + maintenant().service + '</h3><p class="small muted">Touche un plat à chaque assiette qui part.</p></div><button class="btn" data-act="v-modifier">Modifier</button></div>';
+    h += p.length ? bloc(p) : ""; if (b.length) h += "<h3>Boissons</h3>" + bloc(b);
+    return h + '<div class="bilan-service" id="d-barre">' + barreDirect() + "</div>";
+  }
+  function barreDirect() {
+    var s = servisDe(cleService()), n = Object.keys(s).reduce(function (a, k) { return a + s[k]; }, 0), der = gestes.length && parId(state.recettes, gestes[gestes.length - 1]);
+    return '<span role="status"><b class="num">' + n + "</b> " + (n > 1 ? "servis" : "servi") + (der ? '<span class="muted"> · ' + esc(der.nom) + "</span>" : "") + '</span><button class="btn" data-act="v-annuler"' + (der ? "" : " disabled") + ">Annuler</button>";
+  }
+  function majTuile(id) {
+    var t = document.getElementById("t-" + id), x = parId(state.recettes, id);
+    if (t && x) { t.className = classeTuile(id); t.innerHTML = tuile(x); }
+    var b = document.getElementById("d-barre"); if (b) b.innerHTML = barreDirect();
+  }
+  function servir(id) {
+    var x = direct().q[id];
+    if (x && x.reste === 0) { toast("Épuisé. Touche « Modifier » si tu en as refait."); return; }
+    if (x) x.reste--;
+    noterServi(id, 1); gestes.push(id); if (gestes.length > 50) gestes.shift();
+    save(); majTuile(id);
+    if (x && x.reste === 0) toast(parId(state.recettes, id).nom + " : épuisé, signalé sur la carte");
+  }
+  function annulerServi() {
+    var id = gestes.pop(); if (!id) return;
+    var x = direct().q[id]; if (x) x.reste++;
+    noterServi(id, -1); save(); majTuile(id); var t = document.getElementById("t-" + id); if (t && !gestes.length) t.focus({ preventScroll: true });
+  }
+  // Pendant le service, l'écran reste allumé quand le téléphone le permet
+  function garderEcran() {
+    var oui = tab === "ventes" && vue === "direct" && direct().lance && document.visibilityState === "visible";
+    if (!oui) { if (ecran) { ecran.release().catch(function () {}); ecran = null; } return; }
+    if (ecran || !navigator.wakeLock) return;
+    ecran = { release: function () { return Promise.resolve(); } };
+    navigator.wakeLock.request("screen").then(function (w) { ecran = w; w.addEventListener("release", function () { ecran = null; }); garderEcran(); }, function () { ecran = null; });
+  }
+  document.addEventListener("visibilitychange", garderEcran);
+  // Les plats partis en direct préremplissent les ventes, sans toucher à ce qui est déjà saisi
+  function aReporter() {
+    var s = servisDe(quand.date + "|" + quand.service), v = service();
+    return Object.keys(s).filter(function (id) { return parId(state.recettes, id) && !v.lignes.some(function (l) { return l.id === id; }); }).map(function (id) { return [id, s[id]]; });
+  }
+  function vReport() {
+    var l = aReporter(), n = l.reduce(function (a, x) { return a + x[1]; }, 0); if (!n) return "";
+    return '<div class="card report"><p><b>' + n + (n > 1 ? " assiettes servies" : " assiette servie") + ' en direct.</b> Pas besoin de tout retaper.</p><div class="row"><button class="btn primary" data-act="v-reporter">Remplir les ventes</button></div>' + (state.menus.length ? '<p class="small muted">Ensuite, retire les plats partis dans un menu : ils comptent déjà dans le menu.</p>' : "") + "</div>";
   }
   function vRang() {
     var l = articles();
@@ -930,8 +1037,22 @@
     if (avis) h += '<div class="card"><h3>À regarder</h3>' + avis + "</div>";
     return h;
   }
+  function majPrep(i) {
+    var li = i.closest(".vente"), n = reste(i.dataset.dq);
+    li.classList.toggle("vide", n === 0); li.querySelector(".etat").textContent = etatPrep(i.dataset.dq);
+  }
   function clicVentes(act, b) {
     var garde = function () { render(); var e = document.getElementById(b.id); if (e) e.focus({ preventScroll: true }); };
+    if (act === "v-dmoins" || act === "v-dplus") {
+      var di = document.getElementById("dq-" + b.dataset.id), dn = reste(b.dataset.id);
+      fixer(b.dataset.id, act === "v-dplus" ? (dn || 0) + 1 : dn == null ? 0 : dn - 1); di.value = reste(b.dataset.id); majPrep(di);
+    }
+    if (act === "v-hier") { var dd = direct(); Object.keys(dd.hier).forEach(function (k) { if (parId(state.recettes, k)) dd.q[k] = { reste: dd.hier[k], depart: dd.hier[k] }; }); save(); render(); toast("Quantités reprises : ajuste si besoin"); }
+    if (act === "v-lancer") { direct().lance = true; save(); render(); window.scrollTo(0, 0); }
+    if (act === "v-modifier") { direct().lance = false; save(); render(); window.scrollTo(0, 0); }
+    if (act === "v-servi") servir(b.dataset.id);
+    if (act === "v-annuler") annulerServi();
+    if (act === "v-reporter") { aReporter().forEach(function (x) { vendre(x[0], x[1]); }); render(); toast("Ventes remplies : vérifie avec ton ticket"); }
     if (act === "v-vue") { vue = b.dataset.k; rang = null; garde(); }
     if (act === "v-service") { quand.service = b.dataset.k; garde(); }
     if (act === "v-periode") { periode = +b.dataset.k; garde(); }
@@ -1253,7 +1374,7 @@
     if (act === "sauver") sauver();
     if (act === "installer" && invite) { var iv = invite; iv.prompt(); iv.userChoice.then(function () { invite = null; render(); }); }
     if (act === "rest-no") { aRestaurer = null; render(); }
-    if (act === "rest-yes") { state = aRestaurer; aRestaurer = null; state.sauve = Date.now(); pendingInvoice = null; save(); render(); window.scrollTo(0, 0); toast("Fiches restaurées"); }
+    if (act === "rest-yes") { state = aRestaurer; aRestaurer = null; gestes = []; state.sauve = Date.now(); pendingInvoice = null; save(); render(); window.scrollTo(0, 0); toast("Fiches restaurées"); }
     if (act === "edit") { closeMenu(); openEditor(b.dataset.id); }
     if (act === "more") openMenu(b);
     if (act === "dup") {
@@ -1293,7 +1414,7 @@
     if (act.indexOf("v-") === 0) clicVentes(act, b);
     if (act === "vide") { viderTout = true; render(); }
     if (act === "vide-no") { viderTout = false; render(); }
-    if (act === "vide-yes") { viderTout = false; state.recettes = []; state.menus = []; state.preparations = []; state.ventes = []; state.ordre = []; tab = "recettes"; sous = "plats"; touch(); render(); window.scrollTo(0, 0); toast("C'est à toi : crée ton premier plat"); }
+    if (act === "vide-yes") { viderTout = false; state.recettes = []; state.menus = []; state.preparations = []; state.ventes = []; state.ordre = []; state.direct = null; state.servis = {}; tab = "recettes"; sous = "plats"; touch(); render(); window.scrollTo(0, 0); toast("C'est à toi : crée ton premier plat"); }
     if (act === "reset") { confirmReset = true; render(); }
     if (act === "reset-no") { confirmReset = false; render(); }
     if (act === "reset-yes") { state = SAMPLE(); completerEtat(); ventesExemple(); confirmReset = false; pendingInvoice = null; save(); render(); toast("Données d'exemple rétablies"); }
@@ -1301,12 +1422,13 @@
 
   document.getElementById("view").addEventListener("toggle", function (e) { if (e.target.id === "tva-details") tvaOuvert = e.target.open; }, true);
   document.getElementById("view").addEventListener("input", function (e) { if (e.target.dataset.style) { setTheme(e.target.dataset.style, e.target.value); majApercu(e.target.id === "st-phrase" ? "haut" : ""); }
+    if (e.target.dataset.dq) { var dv = parseInt(e.target.value, 10); fixer(e.target.dataset.dq, isNaN(dv) ? null : dv); majPrep(e.target); }
     if (e.target.dataset.vq) { vendre(e.target.dataset.vq, parseInt(e.target.value, 10)); document.getElementById("v-bilan").innerHTML = bilanService(); }
     if (e.target.id === "v-ticket") { var vt = service(true); vt.ticket = Math.max(0, parseFloat(e.target.value) || 0); nettoyerService(vt); touch(); document.getElementById("v-bilan").innerHTML = bilanService(); }
     if (e.target.id === "search") { query = e.target.value; filterList(); } });
   document.getElementById("view").addEventListener("keydown", function (e) { // Entrée ou « Suivant » : ligne d'après
-    if (e.key !== "Enter" || !e.target.dataset.vq) return;
-    e.preventDefault(); var l = Array.prototype.slice.call(document.querySelectorAll("[data-vq]")), n = l[l.indexOf(e.target) + 1] || document.getElementById("v-ticket"); n.focus(); n.select();
+    if (e.key !== "Enter" || !(e.target.dataset.vq || e.target.dataset.dq)) return;
+    e.preventDefault(); var l = Array.prototype.slice.call(document.querySelectorAll("[data-vq], [data-dq]")), n = l[l.indexOf(e.target) + 1] || document.getElementById("v-ticket"); if (!n) { e.target.blur(); return; } n.focus(); n.select();
   });
   document.getElementById("view").addEventListener("change", function (e) {
     var el = e.target;

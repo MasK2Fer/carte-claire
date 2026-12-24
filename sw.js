@@ -1,5 +1,5 @@
 /* Utilisation sans réseau. À chaque mise en ligne : augmenter V ici, et les ?v= des pages et de style.css. */
-var V = "10", CACHE = "carte-claire-v" + V, q = "?v=" + V;
+var V = "11", CACHE = "carte-claire-v" + V, q = "?v=" + V;
 var FICHIERS = ["./", "index.html", "pro.html", "carte.html", "manifest.webmanifest",
   "style.css" + q, "pro.css" + q, "fonts.css" + q, "tokens.css" + q, "base.css" + q, "commun.js" + q, "qrcode.min.js" + q,
   "icones/icone-180.png", "icones/icone-192.png", "icones/icone-512.png",
