@@ -1,0 +1,125 @@
+// Contrôle avant mise en ligne : node tests/verifier.js
+// Lancé par publier.sh. Une seule erreur, et rien n'est envoyé.
+"use strict";
+var http = require("http"), fs = require("fs"), path = require("path"), RACINE = path.join(__dirname, "..");
+function charger() {
+  var pistes = ["playwright", "/opt/npm-tools/node_modules/playwright"];
+  for (var i = 0; i < pistes.length; i++) { try { return require(pistes[i]); } catch (e) {} }
+  console.error("Contrôle impossible : installe Playwright (npm i -g playwright). Rien n'est envoyé."); process.exit(2);
+}
+var chromium = charger().chromium, rates = 0;
+function ok(titre, bon, detail) { console.log((bon ? "  ok    " : "  RATÉ  ") + titre + (bon || !detail ? "" : " : " + detail)); if (!bon) rates++; }
+
+// Exécuté dans la page. Relit la carte affichée et la compare aux données, sans réutiliser le tri de l'appli.
+function controlerTri() {
+  var fautes = [], cas = 0, codes = CC.ALLERGENES.map(function (a) { return a.c; });
+  function hasard(n) { graine = (graine * 1103515245 + 12345) % 2147483648; return Math.floor(graine / 2147483648 * n); }
+  var graine = 7;
+  function carteFictive(k) {
+    var plats = [];
+    for (var i = 0; i < 9; i++) {
+      var c = [], t = [];
+      codes.forEach(function (x) { var r = hasard(8); if (r === 0) c.push(x); else if (r === 1) t.push(x); });
+      var v = c.length && hasard(3) === 0 ? { fr: "sans", en: "", de: "", it: "", es: "", retire: [c[0]] } : { fr: "", retire: [] };
+      plats.push({ nom: "Plat " + k + "-" + i, noms: {}, prix: 10, contient: c, traces: t, variante: v, cat: i > 6 ? "boisson" : "plat" });
+    }
+    return { resto: "Test", lang: "fr", plats: plats, menus: [{ nom: "Menu test", noms: {}, prix: 20, etapes: [{ type: "plat", plats: [0, 1, 2] }] }] };
+  }
+  var cartes = [CC.EXEMPLE]; for (var k = 0; k < 12; k++) cartes.push(carteFictive(k));
+  var choix = codes.map(function (c) { return [c]; }); for (var p = 0; p < 14; p++) choix.push([codes[p], codes[(p + 5) % 14]]);
+  cartes.forEach(function (data) {
+    CC.LANGS.forEach(function (lang) {
+      choix.forEach(function (sel) {
+        cas++;
+        var d = document.createElement("div"); d.innerHTML = CC.carteHTML(data, lang, sel);
+        var u = CC.UI[lang], zone = "", vus = {};
+        Array.prototype.forEach.call(d.children, function (el) {
+          if (el.classList.contains("menu-rule")) { zone = el.textContent; return; }
+          var lieu = el.tagName === "DETAILS" ? "non" : zone.indexOf(u.check) === 0 ? "doute" : zone.indexOf(u.ok) === 0 || zone.indexOf(boissons(lang)) === 0 ? "oui" : "";
+          if (!lieu) return;
+          el.querySelectorAll(".dish").forEach(function (x) { var n = x.querySelector(".dish-n").cloneNode(true), s = n.querySelector("sup"); if (s) s.remove(); vus[n.textContent.trim()] = { lieu: lieu, surDemande: !!x.querySelector(".note.ok"), traces: !!x.querySelector(".note.warn") }; });
+        });
+        // Dans un menu, un choix qui contient l'allergène ne doit jamais apparaître sans « sur demande »
+        (data.menus || []).forEach(function (m) {
+          var bloc = Array.prototype.filter.call(d.querySelectorAll(".dish"), function (x) { return x.querySelector(".dish-n").textContent.trim() === m.nom; })[0];
+          if (!bloc) { fautes.push("menu absent"); return; }
+          var txt = Array.prototype.map.call(bloc.querySelectorAll(".menu-etape"), function (x) { return x.textContent; }).join(" ") + " ";
+          m.etapes.forEach(function (e) { e.plats.forEach(function (i) { var q = data.plats[i], b = q.contient.filter(function (c) { return sel.indexOf(c) >= 0; }); if (b.length && !(q.variante.fr && b.every(function (c) { return q.variante.retire.indexOf(c) >= 0; })) && txt.indexOf(q.nom + " ") >= 0) fautes.push("menu : " + q.nom + " proposé malgré " + b); }); });
+        });
+        data.plats.forEach(function (q) {
+          var nom = (q.noms && q.noms[lang]) || q.nom, vu = vus[nom], b = q.contient.filter(function (c) { return sel.indexOf(c) >= 0; }), t = q.traces.some(function (c) { return sel.indexOf(c) >= 0; });
+          var v = q.variante || {}, retirable = b.length && v.fr && b.every(function (c) { return (v.retire || []).indexOf(c) >= 0; });
+          var attendu = b.length && !retirable ? "non" : t ? "doute" : "oui";
+          if (!vu) fautes.push(lang + " " + sel + " : " + nom + " a disparu");
+          else if (vu.lieu !== attendu) fautes.push(lang + " " + sel + " : " + nom + " rangé « " + vu.lieu + " » au lieu de « " + attendu + " »");
+          else if (retirable && !vu.surDemande) fautes.push(nom + " : « sur demande » manque");
+          else if (attendu === "doute" && !vu.traces) fautes.push(nom + " : avertissement de traces manquant");
+        });
+      });
+    });
+  });
+  function boissons(l) { return {"fr": "Boissons", "en": "Drinks", "de": "Getränke", "it": "Bevande", "es": "Bebidas"}[l]; }
+  return { cas: cas, fautes: fautes };
+}
+
+(async function () {
+  var types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
+  var serveur = http.createServer(function (q, r) {
+    var f = path.join(RACINE, decodeURIComponent(q.url.split("?")[0])); if (f.slice(-1) === path.sep) f += "index.html";
+    fs.readFile(f, function (e, b) { if (e || f.indexOf(RACINE) !== 0) { r.writeHead(404); r.end(); return; } r.writeHead(200, { "content-type": types[path.extname(f)] || "text/plain" }); r.end(b); });
+  });
+  await new Promise(function (f) { serveur.listen(0, "127.0.0.1", f); });
+  var base = "http://127.0.0.1:" + serveur.address().port + "/", nav = await chromium.launch();
+  try {
+    var ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR", serviceWorkers: "block" }), p = await ctx.newPage(), erreurs = [];
+    p.setDefaultTimeout(8000);
+    p.on("pageerror", function (e) { erreurs.push(e.message); });
+    p.on("response", function (r) { if (r.status() >= 400 && !/favicon/.test(r.url())) erreurs.push(r.status() + " " + r.url()); });
+
+    console.log("Tri des allergènes");
+    await p.goto(base + "carte.html");
+    var tri = await p.evaluate(controlerTri);
+    ok(tri.cas + " cas (13 cartes, 5 langues, 1 ou 2 allergies)", !tri.fautes.length, tri.fautes.length + " faute(s), dont " + tri.fautes.slice(0, 3).join(" | "));
+
+    console.log("Fiches");
+    await p.goto(base + "pro.html?demo#recettes");
+    var carte = p.locator(".list .card").first(), feuille = p.locator(".sheet");
+    await carte.click(); await p.fill("#f-nom", "Plat du contrôle"); await p.fill("#f-prix", "13.5");
+    await p.locator('.sheet [data-act="save"]').click(); await feuille.waitFor({ state: "detached" });
+    await p.reload();
+    ok("fiche enregistrée, relue après rechargement", /Plat du contrôle/.test(await carte.innerText()) && /13,50/.test(await carte.innerText()));
+    var q = await ctx.newPage(); await q.goto(base + "carte.html");
+    ok("la carte client reçoit le nom et le prix", /Plat du contrôle[\s\S]{0,40}13,50/.test(await q.locator("#carte").innerText()));
+
+    // Un allergène ajouté par un ingrédient doit atteindre la carte client
+    var avant = await p.evaluate(function () { return JSON.parse(localStorage.getItem("carte-claire-carte-v1")).plats[0].contient; });
+    var ajout = await p.evaluate(function () {
+      var e = JSON.parse(localStorage.getItem("carte-claire-maquette-v1")), r = e.recettes[0], deja = JSON.parse(localStorage.getItem("carte-claire-carte-v1")).plats[0].contient;
+      var g = e.ingredients.filter(function (x) { return (x.al || []).some(function (a) { return deja.indexOf(a) < 0; }); })[0];
+      return { id: g.id, al: g.al.filter(function (a) { return deja.indexOf(a) < 0; })[0], recette: r.id };
+    });
+    await carte.click();
+    var select = await p.evaluate(function (id) { var s = Array.prototype.filter.call(document.querySelectorAll(".sheet select"), function (x) { return Array.prototype.some.call(x.options, function (o) { return o.value === id; }); })[0]; return s && s.id; }, ajout.id);
+    ok("la liste d'ingrédients est là", !!select);
+    if (select) {
+      await p.selectOption("#" + select, ajout.id);
+      await p.locator('.sheet [data-act="save"]').click(); await feuille.waitFor({ state: "detached" });
+      var apres = await p.evaluate(function () { return JSON.parse(localStorage.getItem("carte-claire-carte-v1")).plats[0].contient; });
+      ok("ingrédient ajouté : son allergène (" + ajout.al + ") arrive sur la carte client", avant.indexOf(ajout.al) < 0 && apres.indexOf(ajout.al) >= 0, JSON.stringify(apres));
+    }
+
+    await carte.click(); await p.fill("#f-nom", "Ne pas perdre"); await p.keyboard.press("Escape");
+    ok("fiche modifiée : fermer demande confirmation", await feuille.count() === 1 && await p.inputValue("#f-nom") === "Ne pas perdre");
+    await p.locator("#quitter .danger").click(); await feuille.waitFor({ state: "detached" });
+
+    console.log("Pages");
+    for (var u of ["index.html", "carte.html", "pro.html?demo#recettes", "pro.html?demo#allergenes", "pro.html?demo#carte", "pro.html?demo#ventes", "pro.html?demo#marges"]) {
+      var n = await ctx.newPage(); n.on("pageerror", function (e) { erreurs.push(e.message); }); await n.goto(base + u); await n.waitForTimeout(250);
+      ok(u, await n.evaluate(function () { return document.body.innerText.trim().length > 200 && document.documentElement.scrollWidth <= innerWidth; }), "vide ou déborde de l'écran"); await n.close();
+    }
+    ok("aucune erreur dans les pages", !erreurs.length, erreurs.slice(0, 3).join(" | "));
+  } catch (e) { ok("contrôle terminé", false, e.message.split("\n")[0]); }
+  await nav.close(); serveur.close();
+  console.log(rates ? "\n" + rates + " contrôle(s) raté(s) : rien n'est envoyé." : "\nTout est bon.");
+  process.exit(rates ? 1 : 0);
+})();
