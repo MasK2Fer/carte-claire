@@ -2,6 +2,6 @@
 
 Cloudflare Workers + base D1. Il garde ce que voit le client (plats, prix, allergènes, style), jamais les recettes, les coûts ni les marges.
 
-Installation : ouvrir <https://deploy.workers.cloudflare.com/?url=https://github.com/MasK2Fer/carte-claire/tree/carte-en-ligne/serveur> et inventer un `CODE_ACTIVATION` d'au moins 12 caractères. Ce code permet d'activer la carte d'un restaurant ; il ne s'écrit jamais dans le dépôt.
+Installation : le Worker Cloudflare `carte-claire` est relié à ce dépôt. Chaque envoi sur `main` le réinstalle avec `wrangler.jsonc`, à la racine. Le code d'activation (12 caractères minimum) se règle dans Cloudflare, Settings, « Variables and Secrets » du Worker, en type Secret, nom `CODE_ACTIVATION`. Pas dans la partie Build, et jamais dans le dépôt.
 
-Vérification : l'adresse du serveur doit répondre `"pret": true`. Mettre ensuite cette adresse dans `enligne.js` (`SERVEUR`).
+Vérification : <https://carte-claire.maxime-desmoulin22.workers.dev/> doit répondre `"pret":true`.

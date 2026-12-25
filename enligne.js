@@ -1,7 +1,7 @@
 // Carte client en ligne : échanges avec le serveur (dossier serveur/). Adresse vide = fonction éteinte, rien ne change.
 (function () {
   "use strict";
-  var SERVEUR = "";
+  var SERVEUR = "https://carte-claire.maxime-desmoulin22.workers.dev";
   function appel(methode, chemin, jeton, corps, garder) {
     var stop = new AbortController(), t = setTimeout(function () { stop.abort(); }, methode === "GET" ? 10000 : 25000), o = { method: methode, signal: stop.signal, cache: "no-store", headers: {}, credentials: "omit" };
     if (jeton) o.headers.authorization = "Bearer " + jeton;
