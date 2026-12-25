@@ -268,3 +268,5 @@ body.pro.locked { padding-bottom: 0; }
 @media (min-width: 75rem) { .wrap { max-width: 976px; } .matrix thead th { min-width: 0; } .matrix th, .matrix td { padding-inline: 3px; } .matrix th.dish { padding-inline: 14px 8px; } }
 .sheet:focus { outline: none; }
 #quitter { display: grid; gap: 8px; }
+.el-souci { color: var(--color-error); }
+#el-barre { margin-bottom: var(--space-md); }

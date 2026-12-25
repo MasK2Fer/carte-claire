@@ -45,10 +45,12 @@
     <span class="demo-tag">Démo</span>
   </header>
   <h1 class="visually-hidden">Carte Claire, espace restaurateur</h1>
+  <div id="el-barre" class="alert no-print" hidden><b>Carte en ligne pas à jour</b><span class="small"></span></div>
   <main id="view" class="wrap"></main>
   <footer class="pied no-print">
-  <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur et mettent à jour la carte client sur ce même téléphone.</p>
+  <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur. Si tu mets ta carte en ligne, seul ce que voient tes clients est envoyé : plats, prix, allergènes et style.</p>
   <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
+    <li><b>25 décembre 2026</b> : ta carte peut être mise en ligne. Tes clients voient tes vrais plats, toujours à jour, avec un QR code qui ne change plus. Il faut un code d’activation (onglet Carte client).</li>
     <li><b>24 décembre 2026</b> : nouveau plat d’exemple avec trois préparations maison : paleron de bœuf, purée à la truffe, carottes glacées à l’orange et jus au vin rouge.</li>
     <li><b>24 décembre 2026</b> : sur la carte client, un plat avec des traces possibles de l’allergène coché passe dans « À vérifier avec le personnel ». Textes plus gros, et une fiche modifiée ne se ferme plus sans confirmation.</li>
     <li><b>24 décembre 2026</b> : accès direct par lien ou QR code, et nouveautés reçues tout de suite, sans rien réinstaller.</li>
@@ -79,6 +81,7 @@
 
 <script src="qrcode.min.js?v=16"></script>
 <script src="commun.js?v=16"></script>
+<script src="enligne.js?v=16"></script>
 <script>
 (function () {
   "use strict";
@@ -248,7 +251,7 @@
   var pendingInvoice = null;
   var confirmReset = false, viderTout = false;
 
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { if (state.theme && document.getElementById("toast-root")) toast("Mémoire du navigateur pleine : ce changement n'est pas enregistré"); } CC.ecrireCarte(snapshot()); }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { if (state.theme && document.getElementById("toast-root")) toast("Mémoire du navigateur pleine : ce changement n'est pas enregistré"); } CC.ecrireCarte(snapshot()); planifier(); }
 
   // ---------- Outils ----------
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -632,7 +635,7 @@
   function sauver() {
     var copie = JSON.parse(JSON.stringify(state)); delete copie.modifie; delete copie.sauve;
     var nom = "carte-claire-" + (plain(state.resto).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "resto") + "-" + new Date().toISOString().slice(0, 10) + ".json";
-    var txt = JSON.stringify({ app: "carte-claire", version: 2, date: new Date().toISOString(), donnees: copie });
+    var txt = JSON.stringify({ app: "carte-claire", version: 2, date: new Date().toISOString(), donnees: copie, enLigne: el ? { id: el.id, cle: el.cle } : undefined });
     var fait = function () { state.sauve = Date.now(); delete state.modifie; save(); render(); toast("Fichier de sauvegarde créé"); };
     var telecharger = function () {
       var a = document.createElement("a"), url = URL.createObjectURL(new Blob([txt], { type: "application/json" }));
@@ -649,6 +652,8 @@
     telecharger();
   }
   // Un fichier vient de l'extérieur : on ne garde que ce qu'on connaît, avec des nombres et des allergènes valides
+  var cleLue = null;
+  function lireCle(txt) { try { var x = JSON.parse(txt).enLigne; return x && /^[a-z0-9]{12}$/.test(x.id) && /^[\w-]{43}$/.test(x.cle) ? { id: x.id, cle: x.cle } : null; } catch (e) { return null; } }
   function lireSauvegarde(txt) {
     var f = JSON.parse(txt), d = f && f.app === "carte-claire" && f.donnees;
     if (!d || !Array.isArray(d.recettes) || !Array.isArray(d.ingredients)) throw new Error("format");
@@ -773,22 +778,107 @@
     return h + "</div>";
   }
 
+  // ---------- Carte en ligne ----------
+  // La clé reste sur cet appareil et dans le fichier de sauvegarde ; elle seule permet de modifier la carte.
+  var EL_KEY = "carte-claire-en-ligne-v1", el = null, elEtat = "", elQuand = 0, elEnCours = false, elMinuteur = 0, elPause = 0, elRetrait = false, elEssais = 0;
+  try { el = JSON.parse(localStorage.getItem(EL_KEY) || "null"); } catch (e) {}
+  function elSave() { try { if (el) localStorage.setItem(EL_KEY, JSON.stringify(el)); else localStorage.removeItem(EL_KEY); } catch (e) {} }
+  function appareil() { var a = ""; try { a = localStorage.getItem("cc-appareil") || ""; if (!a) { a = Array.from(crypto.getRandomValues(new Uint8Array(12)), function (o) { return ("0" + o.toString(16)).slice(-2); }).join(""); localStorage.setItem("cc-appareil", a); } } catch (e) {} return a || "inconnu"; }
+  function trace(s) { var h = 5381, g = 52711; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h = (h * 33) ^ c; g = (g * 31) ^ c; } return (h >>> 0).toString(36) + (g >>> 0).toString(36) + s.length; }
+  // Ce qui rendrait la carte fausse pour un client allergique : on n'envoie pas, et on dit pourquoi
+  function empeche() {
+    var ex = SAMPLE().recettes, noms = function (l) { return l.slice(0, 3).map(function (r) { return "« " + (r.nom || "sans nom") + " »"; }).join(", ") + (l.length > 3 ? "…" : ""); };
+    if (!plain(state.resto).trim() || state.resto === CC.EXEMPLE.resto) return "Donne d'abord le nom de ton restaurant, tout en haut de la page.";
+    var l = state.recettes.filter(function (r) { return !boisson(r) && ex.some(function (x) { return x.id === r.id && x.nom === r.nom; }); });
+    if (l.length) return "Il reste des plats d'exemple : " + noms(l) + ". Retire-les dans Marges, « Commencer avec ma carte ».";
+    if (!state.recettes.length) return "Ajoute d'abord tes plats.";
+    l = state.recettes.filter(function (r) { return r.statut === "a_verifier"; });
+    if (l.length) return "À vérifier avant la mise en ligne : " + noms(l) + ".";
+    l = state.recettes.filter(function (r) { return !r.lignes.length || r.lignes.some(function (x) { return !ing(x.ing); }); });
+    if (l.length) return "Sans ingrédients, les allergènes sont inconnus : complète " + noms(l) + ".";
+    return "";
+  }
+  var EL_MSG = { attente: "Pas de réseau : les derniers changements partiront tout seuls.", panne: "Le service ne répond pas. Nouvel essai automatique dans un instant.", conflit: "La carte a été modifiée depuis un autre appareil.", cle: "Cet appareil n'a plus la bonne clé.", absente: "Cette carte n'est plus en ligne.", lourd: "Le logo ou la photo est trop lourd pour la carte en ligne." };
+  function elTexte() {
+    if (elEtat === "bloque") return empeche(); if (elEtat === "envoi") return "Envoi en cours…";
+    return EL_MSG[elEtat] || (el && el.date ? "À jour. Dernier envoi le " + new Date(el.date).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) + "." : "");
+  }
+  function elAfficher() {
+    var souci = el && elEtat && elEtat !== "envoi", barre = document.getElementById("el-barre"), t = elTexte();
+    if (barre) { barre.hidden = !souci || tab === "carte"; barre.querySelector("span").textContent = t; }
+    var z = document.getElementById("el-etat"); if (z) { z.innerHTML = elBloc(); }
+  }
+  function elPoser(e) { if (e === elEtat && e !== "") return; elEtat = e; elAfficher(); }
+  function planifier() { if (!el || !CC.enLigne.actif) return; clearTimeout(elMinuteur); elMinuteur = setTimeout(function () { envoyerCarte(false); }, 1200); }
+  function envoyerCarte(forcer, garder) {
+    if (!el || !CC.enLigne.actif) return Promise.resolve();
+    clearTimeout(elMinuteur);
+    if (elEnCours) { elPause = 1; return Promise.resolve(); }
+    var carte = snapshot(), h = trace(JSON.stringify(carte)), qui = el;
+    if (h === el.h && !forcer) { elPoser(""); return Promise.resolve(); }
+    if (empeche()) { elEtat = ""; elPoser("bloque"); return Promise.resolve(); }
+    if (["conflit", "cle", "absente"].indexOf(elEtat) >= 0 && !forcer) return Promise.resolve();
+    elEnCours = true; if (!elEtat) elPoser("envoi");
+    return CC.enLigne.envoyer(el, carte, appareil(), forcer, garder).then(function (r) {
+      if (el !== qui) return; el.rev = r.rev; el.h = h; el.date = Date.now(); elSave(); elEssais = 0; elEtat = "envoi"; elPoser("");
+    }, function (e) {
+      if (el !== qui) return;
+      elPoser(e.statut === 409 ? "conflit" : e.statut === 401 ? "cle" : e.statut === 404 ? "absente" : e.statut === 413 ? "lourd" : navigator.onLine === false ? "attente" : "panne");
+      if (elEtat === "attente" || elEtat === "panne") { clearTimeout(elMinuteur); elMinuteur = setTimeout(function () { envoyerCarte(false); }, Math.min(3e5, 5000 * Math.pow(2, elEssais++))); }
+    }).then(function () { elEnCours = false; if (elPause) { elPause = 0; planifier(); } });
+  }
+  function elBloc() {
+    var t = elTexte(), alerte = elEtat && elEtat !== "envoi";
+    var h = '<p class="small ' + (alerte ? "el-souci" : "muted") + '" role="status">' + esc(t) + "</p>";
+    if (elEtat === "conflit") h += '<div class="row"><button class="btn" data-act="el-forcer">Mettre la carte de cet appareil</button></div>';
+    return h;
+  }
+  function vEnLigne() {
+    if (!CC.enLigne.actif) return "";
+    if (!el) {
+      var non = empeche();
+      return '<div class="card" id="en-ligne"><p class="label">Mettre ma carte en ligne</p><p class="small muted">Tes clients verront tes vrais plats, prix et allergènes, toujours à jour. Tes recettes, coûts et marges restent sur cet appareil.</p>' +
+        (non ? '<p class="small el-souci">' + esc(non) + "</p>" : '<div class="field"><label class="label" for="el-code">Code d\'activation</label><input id="el-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"></div><p class="small el-souci" id="el-err" role="alert" hidden></p><button class="btn primary" data-act="el-creer">Mettre en ligne</button>') + "</div>";
+    }
+    return '<div class="card" id="en-ligne"><p class="label">Ma carte est en ligne</p><div id="el-etat">' + elBloc() + "</div>" +
+      (elRetrait ? '<div class="confirm"><b>Retirer la carte ?</b><span class="small">Le QR code posé sur tes tables ne marchera plus, même si tu la remets en ligne ensuite.</span><div class="row"><button class="btn danger" data-act="el-retirer-oui">Oui, retirer</button><button class="btn" data-act="el-retirer-non">Annuler</button></div></div>' :
+        '<p class="small muted">Garde un fichier de sauvegarde (onglet Recettes) : il contient la clé de ta carte. Ne le donne à personne.</p><button class="lien-btn" data-act="el-retirer">Retirer la carte</button>') + "</div>";
+  }
+  function clicEnLigne(act, b) {
+    var redessiner = function () { render(); var c = document.getElementById("en-ligne"); if (c) c.scrollIntoView({ block: "nearest" }); };
+    if (act === "el-forcer") { envoyerCarte(true); }
+    if (act === "el-retirer") { elRetrait = true; redessiner(); }
+    if (act === "el-retirer-non") { elRetrait = false; redessiner(); }
+    if (act === "el-retirer-oui") {
+      b.disabled = true;
+      CC.enLigne.retirer(el).catch(function (e) { if (e.statut !== 404) throw e; }).then(function () { el = null; elEtat = ""; elRetrait = false; elSave(); elAfficher(); redessiner(); toast("Carte retirée"); }, function () { b.disabled = false; toast("Pas retirée : réessaie avec du réseau"); });
+    }
+    if (act === "el-creer") {
+      var code = document.getElementById("el-code").value.trim(), err = document.getElementById("el-err"), carte = snapshot();
+      var dire = function (t) { var x = document.getElementById("el-err"); if (x) { x.textContent = t; x.hidden = false; } b.disabled = false; };
+      err.hidden = true; if (!code) { dire("Écris le code d'activation."); return; }
+      b.disabled = true;
+      CC.enLigne.creer(code, carte, appareil()).then(function (r) {
+        el = { id: r.id, cle: r.cle, rev: r.rev, h: trace(JSON.stringify(carte)), date: Date.now() }; elEtat = ""; elSave(); state.modifie = state.modifie || Date.now(); save(); redessiner(); toast("Ta carte est en ligne");
+      }, function (e) { dire(e.statut === 401 ? "Ce code n'est pas le bon." : e.statut === 413 ? EL_MSG.lourd : e.statut ? "Le service a refusé la carte. Réessaie plus tard." : "Pas de réponse : vérifie ton réseau et réessaie."); });
+    }
+  }
   function vCarte() {
     var lang = state.lang || "fr";
     var h = '<h2>Carte client</h2><p class="small muted">À toi de jouer : chaque réglage change la carte tout de suite. Le client ne voit ni recettes, ni coûts, ni marges.</p>';
     h += '<div class="atelier"><div class="apercu-zone' + (apercuGrand ? " grand" : "") + '"><div class="apercu-cadre" tabindex="0" role="region" aria-label="Aperçu de la carte client"><div class="phone" id="apercu" lang="' + lang + '">' + CC.carteHTML(snapshot(), lang, clientSel) + '</div></div><div class="barre"><button class="lien-btn" id="st-annuler" data-act="st-annuler"' + (avant.length ? "" : " disabled") + '>Annuler le dernier réglage</button><button class="lien-btn" data-act="grand" aria-expanded="' + apercuGrand + '">' + (apercuGrand ? "Réduire" : "Voir en entier") + "</button></div></div>";
-    h += vStyle() + "</div>";
-    h += '<div class="card"><p class="label">Le QR code à poser sur les tables</p><div class="qr-carte"><div class="qr-box"><div id="qr" role="img" aria-label="QR code de la carte client"></div></div><div><p class="small muted">Dans cette maquette, un autre téléphone voit ton nom et ton style avec les plats d\'exemple. Le logo, la photo et tes plats restent sur cet appareil.</p><div class="row"><a class="btn" href="carte.html">Ouvrir la carte</a><button class="btn" data-act="lien">Copier le lien</button></div></div></div></div>';
+    h += vStyle() + "</div>" + vEnLigne();
+    h += '<div class="card"><p class="label">' + (el && CC.enLigne.actif ? "Le QR code à poser sur les tables" : "QR code de démonstration") + '</p><div class="qr-carte"><div class="qr-box"><div id="qr" role="img" aria-label="QR code de la carte client"></div></div><div>' + (el && CC.enLigne.actif ? '<p class="small muted">Imprime-le une seule fois : il montre toujours ta carte à jour.</p>' : '<p class="small el-souci">Ne le pose pas encore sur tes tables : un autre téléphone y voit les plats d\'exemple, pas les tiens.</p>') + '<div class="row"><a class="btn" href="' + (el && CC.enLigne.actif ? "carte.html?c=" + el.id : "carte.html") + '">Ouvrir la carte</a><button class="btn" data-act="lien">Copier le lien</button></div></div></div></div>';
     return h;
   }
 
-  function lienCarte() { return new URL("carte.html", location.href).href + CC.lienStyle(snapshot()); }
+  function lienCarte() { if (el && CC.enLigne.actif) return new URL("carte.html?c=" + el.id, location.href).href; return new URL("carte.html", location.href).href + CC.lienStyle(snapshot()); }
   function drawQR() {
     var box = document.getElementById("qr");
     if (!box) return;
     box.innerHTML = "";
     try {
-      new QRCode(box, { text: lienCarte(), width: 200, height: 200, colorDark: "#111111", colorLight: "#FFFFFF", correctLevel: QRCode.CorrectLevel.L });
+      new QRCode(box, { text: lienCarte(), width: 200, height: 200, colorDark: "#111111", colorLight: "#FFFFFF", correctLevel: el && CC.enLigne.actif ? QRCode.CorrectLevel.M : QRCode.CorrectLevel.L });
       box.removeAttribute("title"); var qi = box.querySelector("img"); if (qi) qi.alt = "";
     } catch (e) { box.innerHTML = '<p class="small muted" style="line-height:1.4">QR code indisponible ici.</p>'; }
   }
@@ -1472,7 +1562,7 @@
     if (act === "sauver") sauver();
     if (act === "installer" && invite) { var iv = invite; iv.prompt(); iv.userChoice.then(function () { invite = null; render(); }); }
     if (act === "rest-no") { aRestaurer = null; render(); }
-    if (act === "rest-yes") { state = aRestaurer; aRestaurer = null; gestes = []; state.sauve = Date.now(); pendingInvoice = null; save(); render(); window.scrollTo(0, 0); toast("Fiches restaurées"); }
+    if (act === "rest-yes") { state = aRestaurer; if (!el && cleLue) { el = { id: cleLue.id, cle: cleLue.cle, rev: 0, h: "", date: 0 }; elEtat = ""; elSave(); } aRestaurer = null; gestes = []; state.sauve = Date.now(); pendingInvoice = null; save(); render(); window.scrollTo(0, 0); toast("Fiches restaurées"); }
     if (act === "edit") { closeMenu(); openEditor(b.dataset.id); }
     if (act === "more") openMenu(b);
     if (act === "dup") {
@@ -1499,6 +1589,7 @@
     if (act === "d-style") { tab = "carte"; render(); window.scrollTo(0, 0); }
     if (act === "d-vente") { tab = "ventes"; vue = "saisie"; render(); window.scrollTo(0, 0); }
     if (act === "d-plat") openEditor(null);
+    if (act.indexOf("el-") === 0) { clicEnLigne(act, b); return; }
     if (act === "lien") {
       var ko = function () { toast("Copie impossible ici : utilise le QR code"); };
       try { navigator.clipboard.writeText(lienCarte()).then(function () { toast("Lien copié"); }, ko); } catch (err) { ko(); }
@@ -1540,7 +1631,7 @@
     if (el.dataset.style) majStyle("", el.id);
     if (el.id === "v-date" && /^\d{4}-\d\d-\d\d$/.test(el.value)) { quand.date = el.value; render(); }
     if (el.id === "restaurer" && el.files && el.files.length) {
-      el.files[0].text().then(function (t) { aRestaurer = lireSauvegarde(t); render(); document.getElementById("sauvegarde").scrollIntoView({ block: "center" }); })
+      el.files[0].text().then(function (t) { aRestaurer = lireSauvegarde(t); cleLue = lireCle(t); render(); document.getElementById("sauvegarde").scrollIntoView({ block: "center" }); })
         .catch(function () { el.value = ""; toast("Ce fichier n'est pas une sauvegarde Carte Claire complète. Tes fiches n'ont pas changé."); });
     }
     if (el.id === "st-logo" && el.files && el.files.length) lireLogo(el.files[0]);
@@ -1666,6 +1757,11 @@
     }
   });
   document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; if (fi) quitter(closeIng); else if (draft || fm) quitter(closeEditor); });
+
+  // Envoi de ce qui restait en attente : au retour du réseau, à l'ouverture, et juste avant de quitter
+  window.addEventListener("online", function () { elEssais = 0; envoyerCarte(false); });
+  document.addEventListener("visibilitychange", function () { envoyerCarte(false, document.visibilityState === "hidden"); });
+  envoyerCarte(false);
 
   // ---------- Accès restaurateur (démonstration) ----------
   function unlock() { document.body.classList.remove("locked"); var g = document.getElementById("gate"); if (g) g.hidden = true; }
