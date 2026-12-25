@@ -1,0 +1,8 @@
+{
+  // Serveur des cartes client (dossier serveur/). Cloudflare le réinstalle à chaque envoi sur main.
+  "name": "carte-claire",
+  "main": "serveur/src/index.js",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "carte-claire" }]
+}
