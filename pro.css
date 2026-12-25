@@ -270,3 +270,5 @@ body.pro.locked { padding-bottom: 0; }
 #quitter { display: grid; gap: 8px; }
 .el-souci { color: var(--color-error); }
 #el-barre { margin-bottom: var(--space-md); }
+#trad-details .field { margin-top: var(--space-md); }
+#trad-compte { margin-top: var(--space-sm); }

@@ -50,6 +50,7 @@
   <footer class="pied no-print">
   <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur. Si tu mets ta carte en ligne, seul ce que voient tes clients est envoyé : plats, prix, allergènes et style.</p>
   <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
+    <li><b>25 décembre 2026</b> : traduis les noms de tes plats, boissons et menus, en anglais, espagnol, allemand et italien. Dans chaque fiche, ou toute la carte d’un coup dans l’onglet Carte client.</li>
     <li><b>25 décembre 2026</b> : ta carte peut être mise en ligne. Tes clients voient tes vrais plats, toujours à jour, avec un QR code qui ne change plus. Il faut un code d’activation (onglet Carte client).</li>
     <li><b>24 décembre 2026</b> : nouveau plat d’exemple avec trois préparations maison : paleron de bœuf, purée à la truffe, carottes glacées à l’orange et jus au vin rouge.</li>
     <li><b>24 décembre 2026</b> : sur la carte client, un plat avec des traces possibles de l’allergène coché passe dans « À vérifier avec le personnel ». Textes plus gros, et une fiche modifiée ne se ferme plus sans confirmation.</li>
@@ -867,7 +868,7 @@
     var lang = state.lang || "fr";
     var h = '<h2>Carte client</h2><p class="small muted">À toi de jouer : chaque réglage change la carte tout de suite. Le client ne voit ni recettes, ni coûts, ni marges.</p>';
     h += '<div class="atelier"><div class="apercu-zone' + (apercuGrand ? " grand" : "") + '"><div class="apercu-cadre" tabindex="0" role="region" aria-label="Aperçu de la carte client"><div class="phone" id="apercu" lang="' + lang + '">' + CC.carteHTML(snapshot(), lang, clientSel) + '</div></div><div class="barre"><button class="lien-btn" id="st-annuler" data-act="st-annuler"' + (avant.length ? "" : " disabled") + '>Annuler le dernier réglage</button><button class="lien-btn" data-act="grand" aria-expanded="' + apercuGrand + '">' + (apercuGrand ? "Réduire" : "Voir en entier") + "</button></div></div>";
-    h += vStyle() + "</div>" + vEnLigne();
+    h += vStyle() + "</div>" + vTrad() + vEnLigne();
     h += '<div class="card"><p class="label">' + (el && CC.enLigne.actif ? "Le QR code à poser sur les tables" : "QR code de démonstration") + '</p><div class="qr-carte"><div class="qr-box"><div id="qr" role="img" aria-label="QR code de la carte client"></div></div><div>' + (el && CC.enLigne.actif ? '<p class="small muted">Imprime-le une seule fois : il montre toujours ta carte à jour.</p>' : '<p class="small el-souci">Ne le pose pas encore sur tes tables : un autre téléphone y voit les plats d\'exemple, pas les tiens.</p>') + '<div class="row"><a class="btn" href="' + (el && CC.enLigne.actif ? "carte.html?c=" + el.id : "carte.html") + '">Ouvrir la carte</a><button class="btn" data-act="lien">Copier le lien</button></div></div></div></div>';
     return h;
   }
@@ -1308,6 +1309,50 @@
     draftConfirmDelete = false;
     renderSheet();
   }
+  // ---------- Traductions ----------
+  // Vide = le client voit le nom français. Anglais et espagnol d'abord, allemand et italien repliés.
+  var LG_NOMS = { en: "Anglais", es: "Espagnol", de: "Allemand", it: "Italien" }, tradLang = "en", tradOuvert = false;
+  function champTrad(o, l, quoi) { return '<div class="field"><label class="label" for="tr-' + quoi + l + '">' + LG_NOMS[l] + '</label><input id="tr-' + quoi + l + '" lang="' + l + '" type="text" maxlength="150" autocomplete="off" data-trad="' + quoi + '" data-l="' + l + '" value="' + esc(o[l] || "") + '"></div>'; }
+  function champsTrad(o, quoi) {
+    return '<div class="grid2">' + champTrad(o, "en", quoi) + champTrad(o, "es", quoi) + '</div><details' + (o.de || o.it ? " open" : "") + '><summary>Allemand et italien</summary><div class="grid2 serre">' + champTrad(o, "de", quoi) + champTrad(o, "it", quoi) + "</div></details>";
+  }
+  function blocTrad(o) { return '<div class="field"><span class="label">Nom traduit sur la carte client</span><p class="small muted">Laisse vide pour garder le français.</p>' + champsTrad(o.noms || {}, "nom") + "</div>"; }
+  function saisieTrad(t) { // vrai si le champ était une traduction de la fiche ouverte
+    var q = t.dataset && t.dataset.trad; if (!q || q === "liste") return false;
+    var o = fm || draft; if (!o) return true;
+    if (q === "nom") { o.noms = o.noms || {}; o.noms[t.dataset.l] = t.value; } else draft.variante[t.dataset.l] = t.value;
+    return true;
+  }
+  function nettoyerNoms(o) { var n = {}; Object.keys(LG_NOMS).forEach(function (l) { var v = ((o.noms || {})[l] || "").trim(); if (v) n[l] = v; }); o.noms = n; }
+  // Nom changé, traductions restées telles quelles : on demande, pour ne pas afficher l'ancien plat à un client étranger
+  var tradVue = null;
+  function tradPerimee(avant, o, b) {
+    if (!avant || avant.nom.trim() === o.nom.trim() || tradVue === o) return false;
+    var l = Object.keys(LG_NOMS).filter(function (x) { return (avant.noms || {})[x] && avant.noms[x] === (o.noms || {})[x]; });
+    if (!l.length) return false;
+    if (document.getElementById("trad-perimee")) return true;
+    var d = document.createElement("div"); d.id = "trad-perimee"; d.className = "confirm"; d.setAttribute("role", "alertdialog"); d.setAttribute("aria-label", "Garder les traductions ?");
+    d.innerHTML = '<b>Le nom a changé. Garder les traductions ?</b><span class="small">' + l.map(function (x) { return LG_NOMS[x] + " : " + esc(o.noms[x]); }).join("<br>") + '</span><div class="row"><button class="btn" type="button">Garder</button><button class="btn" type="button">Effacer</button></div>';
+    var x = d.querySelectorAll("button"), suite = function (efface) { return function (e) { e.stopPropagation(); if (efface) l.forEach(function (k) { delete o.noms[k]; }); tradVue = o; d.remove(); b.click(); }; };
+    x[0].onclick = suite(false); x[1].onclick = suite(true);
+    b.before(d); d.scrollIntoView({ block: "center" }); x[0].focus(); return true;
+  }
+  // Toute la carte d'un coup, une langue à la fois
+  function aTraduire() { return state.recettes.map(function (r) { return { o: r, k: "r" }; }).concat(state.menus.map(function (m) { return { o: m, k: "m" }; })); }
+  function compteTrad(l) { var t = aTraduire(); return t.filter(function (x) { return (x.o.noms || {})[l]; }).length + " sur " + t.length; }
+  function vTrad() {
+    if (!aTraduire().length) return "";
+    return '<div class="card" id="trad"><details id="trad-details"' + (tradOuvert ? " open" : "") + '><summary>Traduire ma carte</summary><p class="small muted">Les allergènes et les consignes sont déjà traduits. Ici, tu traduis les noms. Vide : le client voit le français.</p>' +
+      '<div class="seg" role="group" aria-label="Langue à traduire">' + Object.keys(LG_NOMS).map(function (l) { return '<button data-act="trad-l" data-l="' + l + '" aria-pressed="' + (l === tradLang) + '">' + LG_NOMS[l] + "</button>"; }).join("") + '</div><p class="small" id="trad-compte" role="status">' + LG_NOMS[tradLang] + " : " + compteTrad(tradLang) + "</p>" +
+      aTraduire().map(function (x, i) { return '<div class="field"><label class="label" for="tl-' + i + '">' + esc(x.o.nom) + '</label><input id="tl-' + i + '" lang="' + tradLang + '" type="text" maxlength="150" autocomplete="off" data-trad="liste" data-k="' + x.k + '" data-id="' + x.o.id + '" value="' + esc((x.o.noms || {})[tradLang] || "") + '"></div>'; }).join("") + "</details></div>";
+  }
+  document.addEventListener("toggle", function (e) { if (e.target.id === "trad-details") tradOuvert = e.target.open; }, true);
+  document.addEventListener("input", function (e) {
+    var t = e.target; if (!t.dataset || t.dataset.trad !== "liste") return;
+    var o = (t.dataset.k === "m" ? state.menus : state.recettes).filter(function (x) { return x.id === t.dataset.id; })[0]; if (!o) return;
+    o.noms = o.noms || {}; if (t.value.trim()) o.noms[tradLang] = t.value.trim(); else delete o.noms[tradLang];
+    touch(); majApercu(); var c = document.getElementById("trad-compte"); if (c) c.textContent = LG_NOMS[tradLang] + " : " + compteTrad(tradLang);
+  });
   function openPrep() { openEditor(null); draft.id = "p" + Date.now(); draft.prep = true; draft.rendement = 1; draft.unite = "kg"; renderSheet(); }
   function openBoisson() { openEditor(null); draft.cat = "boisson"; draft.prix = 5; renderSheet(); }
   function pret() { return !!(draft.nom.trim() && draft.lignes.length && (!draft.prep || draft.rendement > 0)); }
@@ -1367,6 +1412,7 @@
     } else {
       h += '<div class="grid2"><div class="field"><label class="label" for="f-nom">' + (boisson(r) ? "Nom de la boisson" : "Nom du plat") + '</label><input id="f-nom" type="text" data-f="nom" value="' + esc(r.nom) + '" placeholder="Ex. ' + (boisson(r) ? "Rosé de Provence, 12 cl" : "Salade de chèvre chaud") + '"></div>' +
            '<div class="field"><label class="label" for="f-prix">Prix TTC (€)</label><input id="f-prix" type="number" min="0" step="0.5" inputmode="decimal" data-f="prix" value="' + r.prix + '"></div></div>';
+      h += blocTrad(r);
       if (!boisson(r)) h += '<div class="field"><label class="label" for="f-fam">Famille</label><select id="f-fam" data-f="fam">' + Object.keys(FAMILLES).map(function (k) { return '<option value="' + k + '"' + (k === (r.fam || "plat") ? " selected" : "") + ">" + FAMILLES[k] + "</option>"; }).join("") + "</select></div>";
       if (boisson(r)) h += '<div class="field"><label class="label" for="f-alcool">TVA</label><select id="f-alcool" data-f="alcool"><option value="0">Sans alcool : ' + nb(state.tvaR) + ' %</option><option value="1"' + (r.alcool ? " selected" : "") + ">Avec alcool : " + nb(state.tvaN) + " %</option></select></div>";
     }
@@ -1393,7 +1439,7 @@
     });
     h += '</div><input type="text" id="f-tracesNote" data-f="tracesNote" value="' + esc(r.tracesNote || "") + '" placeholder="Pourquoi ? Ex. friteuse commune, même plan de travail"></div>';
 
-    if (!r.prep) h += '<div class="field"><span class="label">Variante possible sur demande</span><input type="text" id="f-variante" data-f="variante" value="' + esc(r.variante.fr || "") + '" placeholder="Ex. sans sauce"><div class="check-grid">' + c.map(function (x) { return '<label class="toggle"><input type="checkbox" id="vr-' + x + '" data-act="vretire" value="' + x + '"' + (r.variante.retire.indexOf(x) >= 0 ? " checked" : "") + "><span>Retire : " + esc(A[x].fr) + "</span></label>"; }).join("") + (c.length ? "" : '<span class="small muted">Aucun allergène à retirer.</span>') + "</div></div>";
+    if (!r.prep) h += '<div class="field"><span class="label">Variante possible sur demande</span><input type="text" id="f-variante" data-f="variante" value="' + esc(r.variante.fr || "") + '" placeholder="Ex. sans sauce"><details' + (r.variante.en || r.variante.es ? " open" : "") + '><summary>Traduire la variante</summary>' + champsTrad(r.variante, "var") + '</details><div class="check-grid">' + c.map(function (x) { return '<label class="toggle"><input type="checkbox" id="vr-' + x + '" data-act="vretire" value="' + x + '"' + (r.variante.retire.indexOf(x) >= 0 ? " checked" : "") + "><span>Retire : " + esc(A[x].fr) + "</span></label>"; }).join("") + (c.length ? "" : '<span class="small muted">Aucun allergène à retirer.</span>') + "</div></div>";
 
     h += '<div class="live" id="live">' + resultat() + "</div>";
 
@@ -1507,7 +1553,7 @@
   }
   function renderFormule() {
     var h = '<div class="sheet-bg" data-act="sheet-bg"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="sheet-head"><h2 id="sheet-title">' + (fm._new ? "Nouveau menu" : "Fiche menu") + '</h2><button class="icon-btn" data-act="close" aria-label="Fermer">×</button></div>';
-    h += '<div class="grid2"><div class="field"><label class="label" for="m-nom">Nom du menu</label><input id="m-nom" type="text" value="' + esc(fm.nom) + '" placeholder="Ex. Formule du midi"></div><div class="field"><label class="label" for="m-prix">Prix TTC (€)</label><input id="m-prix" type="number" min="0" step="0.5" inputmode="decimal" value="' + fm.prix + '"></div></div>';
+    h += '<div class="grid2"><div class="field"><label class="label" for="m-nom">Nom du menu</label><input id="m-nom" type="text" value="' + esc(fm.nom) + '" placeholder="Ex. Formule du midi"></div><div class="field"><label class="label" for="m-prix">Prix TTC (€)</label><input id="m-prix" type="number" min="0" step="0.5" inputmode="decimal" value="' + fm.prix + '"></div></div>' + blocTrad(fm);
     fm.etapes.forEach(function (e, i) {
       h += '<div class="card etape"><div class="etape-tete"><select id="e-' + i + '" data-etape="' + i + '" aria-label="Type de l\'étape ' + (i + 1) + '">' + Object.keys(CC.ETAPES).map(function (k) { return '<option value="' + k + '"' + (k === e.type ? " selected" : "") + ">" + esc(CC.ETAPES[k].fr) + "</option>"; }).join("") + '</select><button class="icon-btn" data-act="m-del-etape" data-i="' + i + '" aria-label="Retirer cette étape">−</button></div>';
       choixDe(e).forEach(function (x, k) {
@@ -1530,8 +1576,10 @@
     if (act === "del-no") { draftConfirmDelete = false; renderSheet(); }
     if (act === "del-yes") removeRecipe(fm.id);
     if (act === "m-save" && !manqueMenu()) {
+      if (tradPerimee(state.menus.filter(function (x) { return x.id === fm.id; })[0], fm, b)) return;
       var clean = JSON.parse(JSON.stringify(fm)), i = state.menus.findIndex(function (x) { return x.id === clean.id; }); delete clean._new;
-      if (i >= 0) { if (state.menus[i].nom !== clean.nom) clean.noms = {}; state.menus[i] = clean; } else state.menus.unshift(clean);
+      nettoyerNoms(clean);
+      if (i >= 0) state.menus[i] = clean; else state.menus.unshift(clean);
       touch(); closeEditor(); render(); toast("Menu enregistré");
     }
   }
@@ -1589,6 +1637,7 @@
     if (act === "d-style") { tab = "carte"; render(); window.scrollTo(0, 0); }
     if (act === "d-vente") { tab = "ventes"; vue = "saisie"; render(); window.scrollTo(0, 0); }
     if (act === "d-plat") openEditor(null);
+    if (act === "trad-l") { tradLang = b.dataset.l; tradOuvert = true; render(); var tl = document.querySelector('[data-act="trad-l"][data-l="' + tradLang + '"]'); if (tl) tl.focus({ preventScroll: true }); return; }
     if (act.indexOf("el-") === 0) { clicEnLigne(act, b); return; }
     if (act === "lien") {
       var ko = function () { toast("Copie impossible ici : utilise le QR code"); };
@@ -1679,7 +1728,8 @@
       draft.lignes.push(L("pesto_bocal", 0.03)); save(); renderSheet(); toast("Produit scanné ajouté : allergènes à confirmer");
     }
     if (act === "save") {
-      var clean = JSON.parse(JSON.stringify(draft)); delete clean._new; if (clean.statut === "a_verifier") clean.statut = "ok";
+      if (!draft.prep && tradPerimee(parId(state.recettes, draft.id), draft, b)) return;
+      var clean = JSON.parse(JSON.stringify(draft)); delete clean._new; if (!clean.prep) nettoyerNoms(clean); if (clean.statut === "a_verifier") clean.statut = "ok";
       clean.variante.retire = clean.variante.retire.filter(function (x) { return contient(clean).indexOf(x) >= 0; });
       clean.traces = clean.traces.filter(function (x) { return contient(clean).indexOf(x) < 0; });
       if (clean.prep) {
@@ -1688,11 +1738,10 @@
         touch(); closeEditor(); render(); toast("Préparation enregistrée"); return;
       }
       var i = -1; state.recettes.forEach(function (x, k) { if (x.id === clean.id) i = k; });
-      // Nom ou variante modifiés : les traductions d'exemple ne correspondent plus, la carte retombe sur le français
       if (i >= 0) {
         var avant = state.recettes[i];
-        if (avant.nom !== clean.nom) clean.noms = {};
-        if ((avant.variante.fr || "") !== (clean.variante.fr || "")) { clean.variante.en = ""; clean.variante.de = ""; clean.variante.it = ""; clean.variante.es = ""; }
+        // Variante changée : une traduction que personne n'a retouchée ne correspond plus
+        if ((avant.variante.fr || "") !== (clean.variante.fr || "")) Object.keys(LG_NOMS).forEach(function (l) { if (clean.variante[l] === avant.variante[l]) clean.variante[l] = ""; });
       }
       if (i >= 0) state.recettes[i] = clean; else state.recettes.unshift(clean);
       touch(); closeEditor(); render(); toast("Fiche enregistrée");
@@ -1712,6 +1761,7 @@
       if (ie.dataset.ial) { fi.al = fi.al.filter(function (x) { return x !== ie.dataset.ial; }); if (ie.checked) { fi.al.push(ie.dataset.ial); fi.aucun = false; } }
       majIng(); return;
     }
+    if (saisieTrad(e.target)) return;
     if (fm) {
       if (e.target.id === "m-nom") { fm.nom = e.target.value; majFormule(); }
       if (e.target.id === "m-prix") { fm.prix = Math.max(0, parseFloat(e.target.value) || 0); majFormule(); }
