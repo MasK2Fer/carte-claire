@@ -864,7 +864,7 @@
       b.disabled = true;
       CC.enLigne.creer(code, carte, appareil()).then(function (r) {
         el = { id: r.id, cle: r.cle, rev: r.rev, h: trace(JSON.stringify(carte)), date: Date.now() }; elEtat = ""; elSave(); state.modifie = state.modifie || Date.now(); save(); redessiner(); toast("Ta carte est en ligne");
-      }, function (e) { dire(e.statut === 401 ? "Ce code n'est pas le bon." : e.statut === 413 ? EL_MSG.lourd : e.statut ? "Le service a refusé la carte. Réessaie plus tard." : "Pas de réponse : vérifie ton réseau et réessaie."); });
+      }, function (e) { dire(e.statut === 401 ? "Ce code n'est pas le bon." : e.statut === 429 ? "Trop d'essais : attends une minute." : e.statut === 413 ? EL_MSG.lourd : e.statut ? "Le service a refusé la carte. Réessaie plus tard." : "Pas de réponse : vérifie ton réseau et réessaie."); });
     }
   }
   function vCarte() {

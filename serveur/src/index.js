@@ -56,7 +56,9 @@ const preparer = (db) => (pret ||= db.prepare("CREATE TABLE IF NOT EXISTS cartes
 async function traiter(req, env) {
   const url = new URL(req.url), m = /^\/c(?:\/([a-z0-9]{12}))?$/.exec(url.pathname);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: ENTETES });
-  if (url.pathname === "/") return rep({ service: "Carte Claire", pret: !!env.DB && (env.CODE_ACTIVATION || "").length >= 12 });
+  // Le site et le serveur à la même adresse (wrangler.europe.jsonc) : l'accueil est une page, l'état du serveur est à /etat
+  if (url.pathname === "/" && env.ASSETS) return env.ASSETS.fetch(new Request(new URL("/index.html", url), req));
+  if (url.pathname === "/" || url.pathname === "/etat") return rep({ service: "Carte Claire", pret: !!env.DB && (env.CODE_ACTIVATION || "").length >= 12 });
   if (!m) throw new Refus(404, "inconnu");
   await preparer(env.DB);
   const id = m[1], maintenant = new Date().toISOString();
@@ -65,6 +67,7 @@ async function traiter(req, env) {
     if (req.method !== "POST") throw new Refus(405, "methode");
     const code = env.CODE_ACTIVATION || "";
     if (code.length < 12) throw new Refus(503, "code_non_regle");
+    if (env.LIMITE && !(await env.LIMITE.limit({ key: req.headers.get("cf-connecting-ip") || "inconnu" })).success) throw new Refus(429, "trop_d_essais");
     if (!egal(await empreinte(jeton(req)), await empreinte(code))) throw new Refus(401, "code_faux");
     const c = await lireCorps(req), carte = JSON.stringify(nettoyer(c.carte)), appareil = nom(c.appareil, 60, "appareil");
     if ((await env.DB.prepare("SELECT COUNT(*) AS n FROM cartes").first("n")) >= MAX_CARTES) throw new Refus(507, "complet");
