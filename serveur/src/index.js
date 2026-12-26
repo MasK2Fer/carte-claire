@@ -1,17 +1,11 @@
 // Serveur des cartes client de Carte Claire (Cloudflare Workers + base D1).
 // Il ne garde que ce que voit le client : plats, prix de vente, allergènes, style. Jamais de recette, de coût ni de marge.
+import { ENTETES, Refus, rep, invalide, objet, texte, nom, b64, empreinte, egal, jeton, lireCorps } from "./outils.js";
+import { actif, compteDe, comptesActifs, preparerComptes, suspendue, traiterCompte } from "./comptes.js";
+
 const CODES = ["gluten", "crustaces", "oeufs", "poissons", "arachides", "soja", "lait", "fruits_coque", "celeri", "moutarde", "sesame", "sulfites", "lupin", "mollusques"];
-const LANGS = ["fr", "en", "de", "it", "es"], MAX = 1600000, MAX_CARTES = 500;
-const ENTETES = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS", "access-control-allow-headers": "authorization, content-type", "access-control-max-age": "86400", "cache-control": "no-store", "x-content-type-options": "nosniff" };
-
-class Refus extends Error { constructor(statut, code) { super(code); this.statut = statut; } }
-const rep = (corps, statut = 200) => new Response(JSON.stringify(corps), { status: statut, headers: { ...ENTETES, "content-type": "application/json; charset=utf-8" } });
-const invalide = (quoi) => { throw new Refus(422, "carte_invalide:" + quoi); };
-
-const objet = (o, quoi) => (o && typeof o === "object" && !Array.isArray(o) ? o : invalide(quoi));
+const LANGS = ["fr", "en", "de", "it", "es"], MAX_CARTES = 500;
 const liste = (l, max, quoi) => (Array.isArray(l) && l.length <= max ? l : invalide(quoi));
-const texte = (s, max, quoi) => (typeof s === "string" && s.length <= max ? s : invalide(quoi));
-const nom = (s, max, quoi) => (texte(s, max, quoi).trim() ? s : invalide(quoi));
 const prix = (n) => (typeof n === "number" && isFinite(n) && n >= 0 && n < 1e6 ? n : invalide("prix"));
 // Un allergène inconnu ou mal écrit refuse toute la carte : il ne doit jamais disparaître en silence
 const allergenes = (l) => liste(l, 14, "allergenes").map((c) => (CODES.includes(c) ? c : invalide("allergene")));
@@ -38,20 +32,19 @@ export function nettoyer(d) {
   return { resto: nom(d.resto, 80, "resto"), lang: LANGS.includes(d.lang) ? d.lang : "fr", maj: texte(d.maj || "", 10, "maj"), jourEpuise: texte(d.jourEpuise || "", 10, "jour"), theme, plats, menus };
 }
 
-const b64 = (o) => btoa(String.fromCharCode(...o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const empreinte = async (s) => b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))));
-const egal = (a, b) => { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
-const jeton = (req) => (/^Bearer (.{1,200})$/.exec(req.headers.get("authorization") || "") || [])[1] || "";
 const nouvelId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (o) => "abcdefghjkmnpqrstuvwxyz23456789ab"[o & 31]).join("");
 
-async function lireCorps(req) {
-  if (Number(req.headers.get("content-length") || 0) > MAX) throw new Refus(413, "trop_lourd");
-  const octets = await req.arrayBuffer();
-  if (octets.byteLength > MAX) throw new Refus(413, "trop_lourd");
-  try { return objet(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(octets)), "corps"); } catch (e) { throw e instanceof Refus ? e : new Refus(400, "illisible"); }
-}
 let pret = null;
 const preparer = (db) => (pret ||= db.prepare("CREATE TABLE IF NOT EXISTS cartes (id TEXT PRIMARY KEY, cle TEXT NOT NULL, rev INTEGER NOT NULL, appareil TEXT NOT NULL, maj TEXT NOT NULL, carte TEXT NOT NULL)").run().catch((e) => { pret = null; throw e; }));
+
+async function creerPourCompte(req, env, cpt, maintenant) {
+  const c = await lireCorps(req), carte = JSON.stringify(nettoyer(c.carte)), appareil = nom(c.appareil, 60, "appareil"), id = nouvelId();
+  // Une seule carte par restaurant : deux appareils ne peuvent pas en créer deux
+  const pris = await env.DB.prepare("UPDATE comptes SET carte = ? WHERE id = ? AND (carte IS NULL OR carte NOT IN (SELECT id FROM cartes)) RETURNING id").bind(id, cpt.id).first();
+  if (!pris) throw new Refus(409, "deja_en_ligne");
+  await env.DB.prepare("INSERT INTO cartes VALUES (?, ?, 1, ?, ?, ?)").bind(id, "compte", appareil, maintenant, carte).run();
+  return rep({ id, rev: 1 }, 201);
+}
 
 async function traiter(req, env) {
   const url = new URL(req.url), m = /^\/c(?:\/([a-z0-9]{12}))?$/.exec(url.pathname);
@@ -59,12 +52,16 @@ async function traiter(req, env) {
   // Le site et le serveur à la même adresse (wrangler.europe.jsonc) : l'accueil est une page, l'état du serveur est à /etat
   if (url.pathname === "/" && env.ASSETS) return env.ASSETS.fetch(new Request(new URL("/index.html", url), req));
   if (url.pathname === "/" || url.pathname === "/etat") return rep({ service: "Carte Claire", pret: !!env.DB && (env.CODE_ACTIVATION || "").length >= 12 });
+  if (comptesActifs(env) && /^\/(compte|admin)(\/|$)/.test(url.pathname)) { await preparer(env.DB); await preparerComptes(env.DB); return traiterCompte(req, env, url); }
   if (!m) throw new Refus(404, "inconnu");
-  await preparer(env.DB);
+  await preparer(env.DB); if (comptesActifs(env)) await preparerComptes(env.DB);
   const id = m[1], maintenant = new Date().toISOString();
 
   if (!id) {
     if (req.method !== "POST") throw new Refus(405, "methode");
+    const cpt = await compteDe(req, env);
+    if (comptesActifs(env) && !cpt) throw new Refus(401, "deconnecte");
+    if (cpt) return creerPourCompte(req, env, actif(cpt), maintenant);
     const code = env.CODE_ACTIVATION || "";
     if (code.length < 12) throw new Refus(503, "code_non_regle");
     if (env.LIMITE && !(await env.LIMITE.limit({ key: req.headers.get("cf-connecting-ip") || "inconnu" })).success) throw new Refus(429, "trop_d_essais");
@@ -77,6 +74,7 @@ async function traiter(req, env) {
   }
 
   if (req.method === "GET") {
+    if (await suspendue(env, id)) throw new Refus(404, "carte_absente");
     const vue = url.searchParams.get("rev"), tete = await env.DB.prepare("SELECT rev FROM cartes WHERE id = ?").bind(id).first();
     if (!tete) throw new Refus(404, "carte_absente");
     if (vue && Number(vue) === tete.rev) return rep({ rev: tete.rev });
@@ -87,7 +85,10 @@ async function traiter(req, env) {
 
   const l = await env.DB.prepare("SELECT cle, rev, appareil FROM cartes WHERE id = ?").bind(id).first();
   if (!l) throw new Refus(404, "carte_absente");
-  if (!egal(await empreinte(jeton(req)), l.cle)) throw new Refus(401, "cle_fausse");
+  const cpt = await compteDe(req, env);
+  if (cpt ? cpt.carte !== id : !egal(await empreinte(jeton(req)), l.cle)) throw new Refus(401, "cle_fausse");
+  if (cpt && req.method === "DELETE") await env.DB.prepare("UPDATE comptes SET carte = NULL WHERE id = ?").bind(cpt.id).run();
+  if (cpt && req.method === "PUT") actif(cpt);
   if (req.method === "DELETE") { await env.DB.prepare("DELETE FROM cartes WHERE id = ?").bind(id).run(); return rep({ retiree: true }); }
   if (req.method !== "PUT") throw new Refus(405, "methode");
   const c = await lireCorps(req), carte = JSON.stringify(nettoyer(c.carte)), appareil = nom(c.appareil, 60, "appareil");
@@ -100,9 +101,20 @@ async function traiter(req, env) {
 
 export default {
   async fetch(req, env) {
+    // Site et serveur à la même adresse : aucun autre site n'a le droit d'appeler le serveur depuis un navigateur
+    if (!env.ASSETS) return repondre(req, env);
+    const origine = req.headers.get("origin"), ici = new URL(req.url).origin;
+    const r = origine && origine !== ici ? rep({ erreur: "origine" }, 403) : await freine(req, env) ? rep({ erreur: "trop_d_essais" }, 429) : await repondre(req, env), h = new Headers(r.headers);
+    for (const k of [...h.keys()]) if (k.startsWith("access-control-")) h.delete(k);
+    if (/json/.test(h.get("content-type") || "")) { h.set("content-security-policy", "default-src 'none'; frame-ancestors 'none'"); h.set("strict-transport-security", "max-age=31536000"); }
+    return new Response(r.body, { status: r.status, headers: h });
+  }
+};
+// Lire une carte n'est jamais freiné : toute une salle peut partager le même Wi-Fi
+const freine = async (req, env) => !!env.LIMITE_GENERALE && !(req.method === "GET" && !/^\/(compte|admin)/.test(new URL(req.url).pathname)) && !(await env.LIMITE_GENERALE.limit({ key: req.headers.get("cf-connecting-ip") || "inconnu" })).success;
+async function repondre(req, env) {
     try { return await traiter(req, env); } catch (e) {
       if (e instanceof Refus) return rep({ erreur: e.message }, e.statut);
       console.error(e && e.stack); return rep({ erreur: "panne" }, 500);
     }
-  }
-};
+}

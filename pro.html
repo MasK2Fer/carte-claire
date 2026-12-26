@@ -32,7 +32,7 @@
     <div class="field"><label class="label" for="gate-code">Code d’accès</label><input id="gate-code" type="text" inputmode="numeric" autocomplete="off" placeholder="Code de démonstration : 1234"></div>
     <p class="err" id="gate-err" hidden>Code incorrect. Pour la démonstration, le code est 1234.</p>
     <button class="btn primary" type="submit">Entrer</button>
-    <p class="small muted">Dans la vraie version, chaque restaurant aura son compte avec mot de passe.</p>
+    <p class="small muted" id="gate-note">Dans la vraie version, chaque restaurant aura son compte avec mot de passe.</p>
     <a class="small" href="carte.html">Je suis client : voir la carte</a>
   </form>
 </div>
@@ -45,6 +45,7 @@
     <span class="demo-tag">Démo</span>
   </header>
   <h1 class="visually-hidden">Carte Claire, espace restaurateur</h1>
+  <div id="cpt-barre" class="alert no-print" role="status" hidden></div>
   <div id="el-barre" class="alert no-print" hidden><b>Carte en ligne pas à jour</b><span class="small"></span></div>
   <main id="view" class="wrap"></main>
   <footer class="pied no-print">
@@ -252,9 +253,10 @@
   try { var t0 = (location.hash || "").replace("#", ""); if (["recettes", "allergenes", "carte", "ventes", "marges"].indexOf(t0) >= 0) tab = t0; } catch (e) {}
   var clientSel = []; // jamais enregistré : reste en mémoire seulement
   var pendingInvoice = null;
-  var confirmReset = false, viderTout = false;
+  var confirmReset = false, viderTout = false, cpt = null, cptPret = false;
+  if (CC.compte) try { cpt = JSON.parse(localStorage.getItem("carte-claire-compte-v1") || "null"); } catch (e) {}
 
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { if (state.theme && document.getElementById("toast-root")) toast("Mémoire du navigateur pleine : ce changement n'est pas enregistré"); } CC.ecrireCarte(snapshot()); planifier(); }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { if (state.theme && document.getElementById("toast-root")) toast("Mémoire du navigateur pleine : ce changement n'est pas enregistré"); } CC.ecrireCarte(snapshot()); planifier(); cptPlanifier(); }
 
   // ---------- Outils ----------
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -528,7 +530,7 @@
     h += '<p class="small muted">Import photo simulé dans cette maquette : il ajoute une recette à vérifier. La vraie version lira ta carte.</p>';
     h += '<p id="no-match" class="muted" hidden>Aucune recette ne correspond à cette recherche.</p>';
     h += '<div class="list">' + (loading && loading.kind === "carte" ? skeleton() : "") + vFiches(l, "Fiche");
-    return h + "</div>" + vSauvegarde() + vInstaller();
+    return h + "</div>" + vCompte() + vSauvegarde() + vInstaller();
   }
   function vBoissons() {
     var l = state.recettes.filter(boisson);
@@ -585,7 +587,7 @@
   // ---------- Sauvegarde dans un fichier ----------
   var aRestaurer = null, JOUR = 864e5;
   function rappelSauvegarde() {
-    if (!state.modifie || Date.now() - state.modifie < 7 * JOUR) return "";
+    if (cpt || !state.modifie || Date.now() - state.modifie < 7 * JOUR) return "";
     return '<div class="alert rappel"><b>Pense à sauvegarder tes fiches.</b><span class="small">Tes dernières modifications ne sont que dans ce navigateur, qui peut les effacer.</span><div class="row"><button class="btn" data-act="sauver">Sauvegarder mes fiches</button></div></div>';
   }
   function vSauvegarde() {
@@ -594,7 +596,7 @@
       h += '<div class="confirm"><b>Remplacer tes fiches par celles du fichier ?</b><span class="small">' + esc(aRestaurer.resto) + " : " + aRestaurer.recettes.length + " plats et boissons, " + aRestaurer.menus.length + " menus, " + aRestaurer.preparations.length + " préparations, " + aRestaurer.ventes.length + " services, " + aRestaurer.ingredients.length + ' ingrédients. Ce qui est à l\'écran sera perdu.</span><div class="row"><button class="btn danger" data-act="rest-yes">Oui, remplacer</button><button class="btn" data-act="rest-no">Annuler</button></div></div></div>';
       return h;
     }
-    h += '<p class="small muted">Tes fiches ne sont que dans ce navigateur. Sur iPhone, Safari peut les effacer après 7 jours sans visite : garde un fichier dans Fichiers ou envoie-le-toi par mail.</p>';
+    h += cpt ? '<p class="small muted">Ton compte garde déjà tes fiches. Ce fichier est une copie en plus, à toi.</p>' : '<p class="small muted">Tes fiches ne sont que dans ce navigateur. Sur iPhone, Safari peut les effacer après 7 jours sans visite : garde un fichier dans Fichiers ou envoie-le-toi par mail.</p>';
     h += '<div class="row"><button class="btn" data-act="sauver">Sauvegarder mes fiches</button><label class="btn" for="restaurer">Restaurer un fichier</label><input id="restaurer" type="file" accept=".json,application/json" hidden></div>';
     h += '<p class="small muted">' + (state.sauve ? "Dernière sauvegarde : " + new Date(state.sauve).toLocaleDateString("fr-FR") + "." : "Aucune sauvegarde pour l'instant.") + "</p></div>";
     return h;
@@ -608,7 +610,7 @@
     if (installee()) return "";
     var h = '<div class="card"><p class="label">Sur ton écran d\'accueil</p><p class="small muted">Carte Claire s\'ouvre alors comme une appli, même sans réseau en cuisine.</p>';
     if (invite) return h + '<div class="row"><button class="btn" data-act="installer">Installer Carte Claire</button></div></div>';
-    return h + '<p class="small muted">Sur iPhone : touche Partager, puis « Sur l\'écran d\'accueil ». L\'appli installée démarre avec les fiches d\'exemple : sauvegarde d\'abord tes fiches, puis restaure le fichier dedans.</p></div>';
+    return h + '<p class="small muted">Sur iPhone : touche Partager, puis « Sur l\'écran d\'accueil ». ' + (CC.compte ? "Ouvre-la ensuite avec un code : Mon compte, « Ajouter un appareil »." : "L'appli installée démarre avec les fiches d'exemple : sauvegarde d'abord tes fiches, puis restaure le fichier dedans.") + '</p></div>';
   }
   // Mises à jour : l'appli ouverte vérifie à chaque retour dessus et toutes les 5 minutes, puis propose la nouvelle version
   if ("serviceWorker" in navigator) {
@@ -638,7 +640,7 @@
   function sauver() {
     var copie = JSON.parse(JSON.stringify(state)); delete copie.modifie; delete copie.sauve;
     var nom = "carte-claire-" + (plain(state.resto).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "resto") + "-" + new Date().toISOString().slice(0, 10) + ".json";
-    var txt = JSON.stringify({ app: "carte-claire", version: 2, date: new Date().toISOString(), donnees: copie, enLigne: el ? { id: el.id, cle: el.cle } : undefined });
+    var txt = JSON.stringify({ app: "carte-claire", version: 2, date: new Date().toISOString(), donnees: copie, enLigne: el && !CC.compte ? { id: el.id, cle: el.cle } : undefined });
     var fait = function () { state.sauve = Date.now(); delete state.modifie; save(); render(); toast("Fichier de sauvegarde créé"); };
     var telecharger = function () {
       var a = document.createElement("a"), url = URL.createObjectURL(new Blob([txt], { type: "application/json" }));
@@ -781,6 +783,111 @@
     return h + "</div>";
   }
 
+  // ---------- Compte du restaurant (version Cloudflare) ----------
+  // Les fiches restent aussi sur l'appareil : l'appli marche sans réseau, et le compte reçoit les changements dès que possible.
+  var CPT_KEY = "carte-claire-compte-v1", cptEtat = "", cptEnCours = false, cptEncore = false, cptMinuteur = 0, cptEssais = 0, cptInfo = null, cptCode = "", cptDemande = "";
+  var CPT_MSG = { attente: "Pas de réseau : tes changements partiront tout seuls.", panne: "Le service ne répond pas. Nouvel essai dans un instant.", conflit: "Tes fiches ont aussi changé sur un autre appareil. Choisis la version à garder : l'autre sera remplacée.",
+    deconnecte: "Cet appareil n'est plus connecté à ton compte. Tes fiches sont toujours là, mais plus sauvegardées. Demande un nouveau code.", suspendu: "Ton compte est en pause : la carte en ligne et la sauvegarde sont arrêtées. Tes fiches restent sur cet appareil.", lourd: "Tes fiches sont trop lourdes pour être sauvegardées : allège le logo ou la photo.", illisible: "La sauvegarde du compte est illisible. Tes fiches n'ont pas changé." };
+  function cptSave() { try { if (cpt) localStorage.setItem(CPT_KEY, JSON.stringify(cpt)); else localStorage.removeItem(CPT_KEY); } catch (e) {} }
+  function cptDonnees() { var c = JSON.parse(JSON.stringify(state)); delete c.modifie; delete c.sauve; return c; }
+  function cptTrace() { return trace(JSON.stringify(cptDonnees())); }
+  function cptOccupe() { return !!(draft || fi || fm); }
+  function cptPoser(e) { cptEtat = e; cptAfficher(); }
+  function cptTexte() { return CPT_MSG[cptEtat] || (cptEtat === "envoi" ? "Sauvegarde en cours…" : cpt && cpt.date ? "Sauvegardé le " + new Date(cpt.date).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) + "." : "Première sauvegarde en cours…"); }
+  function cptAfficher() {
+    var b = document.getElementById("cpt-barre"), grave = cpt && ["conflit", "deconnecte", "suspendu", "lourd", "illisible"].indexOf(cptEtat) >= 0, z = document.getElementById("cpt-etat");
+    if (b) { b.hidden = !grave; b.innerHTML = grave ? "<b>" + (cptEtat === "conflit" ? "Deux versions de tes fiches" : cptEtat === "suspendu" ? "Compte en pause" : "Fiches non sauvegardées") + '</b><span class="small">' + esc(CPT_MSG[cptEtat]) + "</span>" + (cptEtat === "conflit" ? '<div class="row"><button class="btn" data-act="cpt-prendre">Prendre celles du compte</button><button class="btn" data-act="cpt-garder">Garder celles d\'ici</button></div>' : cptEtat === "deconnecte" ? '<div class="row"><button class="btn" data-act="cpt-reconnecter">Entrer un code</button></div>' : "") : ""; }
+    if (z) z.textContent = cptTexte();
+  }
+  function cptErreur(e) {
+    var s = e.statut; cptPoser(s === 409 ? "conflit" : s === 401 ? "deconnecte" : s === 403 ? "suspendu" : s === 413 ? "lourd" : navigator.onLine === false ? "attente" : "panne");
+    if (cptEtat === "attente" || cptEtat === "panne") { clearTimeout(cptMinuteur); cptMinuteur = setTimeout(cptVerifier, Math.min(3e5, 5000 * Math.pow(2, cptEssais++))); }
+  }
+  function cptPlanifier() { if (!cpt || !cptPret) return; clearTimeout(cptMinuteur); cptMinuteur = setTimeout(function () { cptEnvoyer(false); }, 2500); }
+  function cptEnvoyer(forcer, garder) {
+    if (!cpt) return Promise.resolve();
+    if (cptEnCours) { cptEncore = true; return Promise.resolve(); }
+    if (!forcer && ["conflit", "deconnecte", "suspendu"].indexOf(cptEtat) >= 0) return Promise.resolve();
+    var d = cptDonnees(), h = trace(JSON.stringify(d)), qui = cpt;
+    if (!forcer && h === cpt.h) { if (cptEtat) cptPoser(""); return Promise.resolve(); }
+    clearTimeout(cptMinuteur); cptEnCours = true; if (!cptEtat) cptPoser("envoi");
+    return CC.compte.envoyer(cpt.jeton, cpt.rev, d, forcer, garder).then(function (r) { if (cpt !== qui) return; cpt.rev = r.rev; cpt.h = h; cpt.date = Date.now(); cptEssais = 0; cptSave(); cptPoser(""); }, function (e) { if (cpt === qui) cptErreur(e); })
+      .then(function () { cptEnCours = false; if (cptEncore) { cptEncore = false; cptPlanifier(); } });
+  }
+  function cptCarte(c) { // la carte en ligne suit le compte, pas l'appareil
+    if (!c) { if (el) { el = null; elEtat = ""; elSave(); return true; } return false; }
+    if (el && el.id === c.id && el.cle === cpt.jeton) { if (c.rev > el.rev) { el.rev = c.rev; elSave(); } return false; }
+    el = { id: c.id, cle: cpt.jeton, rev: c.rev, h: "", date: 0 }; elEtat = ""; elSave(); return true;
+  }
+  function cptCharger(moment) {
+    var qui = cpt;
+    return CC.compte.sauvegarde(cpt.jeton, moment).then(function (r) {
+      if (cpt !== qui) return; var n;
+      try { n = lireSauvegarde(JSON.stringify({ app: "carte-claire", donnees: r.donnees })); } catch (e) { cptPoser("illisible"); return; }
+      state = n; completerEtat(); CC.completer(state.recettes); gestes = []; pendingInvoice = null; aRestaurer = null; document.getElementById("resto").value = state.resto;
+      cpt.rev = r.rev; cpt.h = moment ? "" : cptTrace(); cpt.date = moment ? cpt.date : Date.now(); cptEtat = ""; cptSave(); save(); render(); cptAfficher(); return true;
+    }, cptErreur);
+  }
+  // À l'ouverture et au retour sur l'appli : prendre ce qui vient d'un autre appareil, envoyer ce qui manque
+  function cptVerifier() {
+    if (!cpt || cptEnCours) return Promise.resolve();
+    var qui = cpt;
+    return CC.compte.lire(cpt.jeton).then(function (r) {
+      if (cpt !== qui || cptEnCours) return; cptInfo = r; cptEssais = 0; var bouge = cptCarte(r.carte);
+      if (r.etat !== "actif") { cptPoser("suspendu"); return; }
+      if (cptEtat === "suspendu" || cptEtat === "deconnecte" || cptEtat === "panne" || cptEtat === "attente") cptEtat = "";
+      if (r.rev > cpt.rev) { if (cptTrace() !== cpt.h) { cptPoser("conflit"); return; } if (cptOccupe()) return; return cptCharger().then(function (x) { if (x) toast("Fiches à jour depuis un autre appareil"); }); }
+      cptAfficher(); if (!cptOccupe() && (bouge || document.getElementById("mon-compte"))) cptRedessiner();
+      return cptEnvoyer(false);
+    }, function (e) { if (cpt === qui) cptErreur(e); });
+  }
+  function cptRedessiner() { var a = document.activeElement; if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return; render(); }
+  function cptNomAppareil() { var u = navigator.userAgent, a = /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) || /Macintosh/.test(u) && navigator.maxTouchPoints > 1 ? "iPad" : /Android/.test(u) ? "Android" : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "PC Windows" : "Ordinateur"; return a + (installee() ? ", appli installée" : ", navigateur"); }
+  function cptOuvrir(code) {
+    return CC.compte.ouvrir(code, cptNomAppareil()).then(function (r) {
+      var touche = !!(state.modifie || state.sauve);
+      cpt = { jeton: r.jeton, id: r.id, rev: 0, h: "", date: 0 }; cptEtat = ""; cptSave(); cptCarte(r.carte); cptHabiller();
+      if (!r.rev) { if (state.resto === CC.EXEMPLE.resto) { state.resto = r.resto; document.getElementById("resto").value = r.resto; } save(); render(); return cptEnvoyer(false); }
+      if (touche) { render(); cptPoser("conflit"); return; }
+      return cptCharger();
+    });
+  }
+  function vCompte() {
+    if (!CC.compte) return "";
+    if (!cpt) return '<div class="card" id="mon-compte"><p class="label">Mon compte</p><p class="small muted">Avec un compte, tes fiches sont sauvegardées et te suivent sur tes appareils.</p><div class="row"><button class="btn" data-act="cpt-reconnecter">J\'ai un code</button></div></div>';
+    var h = '<div class="card" id="mon-compte"><p class="label">Mon compte</p><p class="small muted" id="cpt-etat" role="status">' + esc(cptTexte()) + "</p>", l = cptInfo && cptInfo.appareils || [], s = cptInfo && cptInfo.sauvegardes || [];
+    var confirmer = function (titre, texte, act, oui) { return '<div class="confirm"><b>' + titre + '</b><span class="small">' + texte + '</span><div class="row"><button class="btn danger" data-act="' + act + '">' + oui + '</button><button class="btn" data-act="cpt-non">Annuler</button></div></div>'; };
+    if (cptCode) h += '<div class="confirm"><b class="cpt-code">' + esc(cptCode) + '</b><span class="small">Écris ce code sur ton autre appareil. Il marche une seule fois, pendant 10 minutes. Ne le donne qu\'à quelqu\'un qui peut voir tes marges.</span><div class="row"><button class="btn" data-act="cpt-non">Terminé</button></div></div>';
+    else if (cptDemande === "seul") h += confirmer("Déconnecter les autres appareils ?", "Ils garderont une copie de tes fiches, mais ne recevront plus rien.", "cpt-seul-oui", "Oui, déconnecter");
+    else if (cptDemande === "quitter") h += confirmer("Déconnecter cet appareil ?", "Tes fiches seront effacées d'ici et resteront dans ton compte. Il te faudra un code pour revenir.", "cpt-quitter-oui", "Oui, déconnecter");
+    else if (cptDemande === "supprimer") h += confirmer("Supprimer ton compte ?", "Fiches, sauvegardes et carte en ligne seront effacées du serveur, et le QR code ne marchera plus. C'est définitif. Tes fiches restent sur cet appareil.", "cpt-supprimer-oui", "Oui, tout supprimer");
+    else if (cptDemande.indexOf("m:") === 0) h += confirmer("Revenir à cette sauvegarde ?", "Les fiches actuelles seront remplacées, sur tous tes appareils.", "cpt-revenir-oui", "Oui, revenir");
+    else {
+      h += '<div class="row"><button class="btn" data-act="cpt-ajouter">Ajouter un appareil</button></div>';
+      if (l.length) h += "<details><summary>" + (l.length > 1 ? l.length + " appareils connectés" : "1 appareil connecté") + '</summary><ul class="cpt-liste">' + l.map(function (x) { return "<li>" + esc(x.nom) + (x.ici ? " (ici)" : "") + '<span class="small muted">vu le ' + new Date(x.vu).toLocaleDateString("fr-FR") + "</span></li>"; }).join("") + "</ul>" + (l.length > 1 ? '<button class="lien-btn" data-act="cpt-seul">Déconnecter les autres</button>' : "") + "</details>";
+      if (s.length > 1) h += '<details><summary>Revenir à une sauvegarde</summary><ul class="cpt-liste">' + s.slice(1).map(function (x) { var d = new Date(x.moment.length > 10 ? x.moment + "Z" : x.moment + "T12:00:00"); return '<li><button class="lien-btn" data-act="cpt-revenir" data-m="' + esc(x.moment) + '">' + d.toLocaleString("fr-FR", x.moment.length > 10 ? { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" } : { weekday: "long", day: "numeric", month: "long" }) + "</button></li>"; }).join("") + "</ul></details>";
+      h += '<details><summary>Quitter</summary><div class="row"><button class="btn" data-act="cpt-quitter">Déconnecter cet appareil</button><button class="btn danger" data-act="cpt-supprimer">Supprimer mon compte</button></div></details>';
+    }
+    return h + "</div>";
+  }
+  function cptVider() { cpt = null; el = null; elEtat = ""; cptEtat = ""; cptInfo = null; clearTimeout(cptMinuteur); clearTimeout(elMinuteur); cptSave(); elSave(); }
+  function clicCompte(act, b) {
+    var voir = function () { render(); var c = document.getElementById("mon-compte"); if (c) c.scrollIntoView({ block: "nearest" }); }, rate = function () { b.disabled = false; toast("Pas fait : réessaie avec du réseau"); }, moment = cptDemande.slice(2);
+    if (act === "cpt-reconnecter") { location.href = "pro.html?code"; return; }
+    if (act === "cpt-non") { cptCode = ""; cptDemande = ""; voir(); return; }
+    if (act === "cpt-seul" || act === "cpt-quitter" || act === "cpt-supprimer") { cptDemande = act.slice(4); voir(); return; }
+    if (act === "cpt-revenir") { cptDemande = "m:" + b.dataset.m; voir(); return; }
+    b.disabled = true;
+    if (act === "cpt-ajouter") CC.compte.code(cpt.jeton).then(function (r) { cptCode = r.code; voir(); }, rate);
+    if (act === "cpt-garder") { cptEtat = ""; cptEnvoyer(true).then(function () { if (!cptEtat) envoyerCarte(true); }); }
+    if (act === "cpt-prendre") cptCharger().then(function (x) { if (x) { toast("Fiches du compte chargées"); envoyerCarte(true); } else b.disabled = false; });
+    if (act === "cpt-revenir-oui") cptCharger(moment).then(function (x) { cptDemande = ""; if (x) { voir(); toast("Sauvegarde remise en place"); cptEnvoyer(false).then(cptVerifier); } else rate(); });
+    if (act === "cpt-seul-oui") CC.compte.seul(cpt.jeton).then(function () { cptDemande = ""; toast("Les autres appareils sont déconnectés"); return cptVerifier(); }).then(voir, rate);
+    if (act === "cpt-quitter-oui") cptEnvoyer(false).then(function () { if (cptTrace() !== cpt.h) { b.disabled = false; toast("Tes derniers changements ne sont pas sauvegardés : réessaie avec du réseau"); return; } return CC.compte.quitter(cpt.jeton).then(function () { cptVider(); try { localStorage.removeItem(KEY); localStorage.removeItem("carte-claire-carte-v1"); sessionStorage.clear(); } catch (e) {} location.href = "pro.html"; }); }).catch(rate);
+    if (act === "cpt-supprimer-oui") CC.compte.supprimer(cpt.jeton).then(function () { cptVider(); cptDemande = ""; cptHabiller(); render(); toast("Compte supprimé"); }, rate);
+  }
+  function cptHabiller() { document.querySelector(".demo-tag").hidden = !!cpt; }
+
   // ---------- Carte en ligne ----------
   // La clé reste sur cet appareil et dans le fichier de sauvegarde ; elle seule permet de modifier la carte.
   var EL_KEY = "carte-claire-en-ligne-v1", el = null, elEtat = "", elQuand = 0, elEnCours = false, elMinuteur = 0, elPause = 0, elRetrait = false, elEssais = 0;
@@ -826,7 +933,7 @@
       if (el !== qui) return; el.rev = r.rev; el.h = h; el.date = Date.now(); elSave(); elEssais = 0; elEtat = "envoi"; elPoser("");
     }, function (e) {
       if (el !== qui) return;
-      elPoser(e.statut === 409 ? "conflit" : e.statut === 401 ? "cle" : e.statut === 404 ? "absente" : e.statut === 413 ? "lourd" : navigator.onLine === false ? "attente" : "panne");
+      elPoser(e.statut === 409 ? "conflit" : e.statut === 401 || e.statut === 403 ? "cle" : e.statut === 404 ? "absente" : e.statut === 413 ? "lourd" : navigator.onLine === false ? "attente" : "panne");
       if (elEtat === "attente" || elEtat === "panne") { clearTimeout(elMinuteur); elMinuteur = setTimeout(function () { envoyerCarte(false); }, Math.min(3e5, 5000 * Math.pow(2, elEssais++))); }
     }).then(function () { elEnCours = false; if (elPause) { elPause = 0; planifier(); } });
   }
@@ -840,12 +947,13 @@
     if (!CC.enLigne.actif) return "";
     if (!el) {
       var non = empeche();
-      return '<div class="card" id="en-ligne"><p class="label">Mettre ma carte en ligne</p><p class="small muted">Tes clients verront tes vrais plats, prix et allergènes, toujours à jour. Tes recettes, coûts et marges restent sur cet appareil.</p>' +
-        (non ? '<p class="small el-souci">' + esc(non) + "</p>" : '<div class="field"><label class="label" for="el-code">Code d\'activation</label><input id="el-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"></div><label class="small el-relu"><input type="checkbox" id="el-relu"><span>J\'ai relu les allergènes de chaque plat, traces comprises. Je les vérifierai à chaque changement de recette ou de fournisseur.</span></label><p class="small el-souci" id="el-err" role="alert" hidden></p><button class="btn primary" data-act="el-creer">Mettre en ligne</button>') + "</div>";
+      if (CC.compte && !cpt) non = "Il faut un compte pour mettre ta carte en ligne.";
+      return '<div class="card" id="en-ligne"><p class="label">Mettre ma carte en ligne</p><p class="small muted">Tes clients verront tes vrais plats, prix et allergènes, toujours à jour. ' + (CC.compte ? "Ils ne voient jamais tes recettes, tes coûts ni tes marges." : "Tes recettes, coûts et marges restent sur cet appareil.") + '</p>' +
+        (non ? '<p class="small el-souci">' + esc(non) + "</p>" : (cpt ? "" : '<div class="field"><label class="label" for="el-code">Code d\'activation</label><input id="el-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"></div>') + '<label class="small el-relu"><input type="checkbox" id="el-relu"><span>J\'ai relu les allergènes de chaque plat, traces comprises. Je les vérifierai à chaque changement de recette ou de fournisseur.</span></label><p class="small el-souci" id="el-err" role="alert" hidden></p><button class="btn primary" data-act="el-creer">Mettre en ligne</button>') + "</div>";
     }
     return '<div class="card" id="en-ligne"><p class="label">Ma carte est en ligne</p><div id="el-etat">' + elBloc() + "</div>" +
       (elRetrait ? '<div class="confirm"><b>Retirer la carte ?</b><span class="small">Le QR code posé sur tes tables ne marchera plus, même si tu la remets en ligne ensuite.</span><div class="row"><button class="btn danger" data-act="el-retirer-oui">Oui, retirer</button><button class="btn" data-act="el-retirer-non">Annuler</button></div></div>' :
-        '<p class="small muted">Garde un fichier de sauvegarde (onglet Recettes) : il contient la clé de ta carte. Ne le donne à personne.</p><button class="lien-btn" data-act="el-retirer">Retirer la carte</button>') + "</div>";
+        (cpt ? "" : '<p class="small muted">Garde un fichier de sauvegarde (onglet Recettes) : il contient la clé de ta carte. Ne le donne à personne.</p>') + '<button class="lien-btn" data-act="el-retirer">Retirer la carte</button>') + "</div>";
   }
   function clicEnLigne(act, b) {
     var redessiner = function () { render(); var c = document.getElementById("en-ligne"); if (c) c.scrollIntoView({ block: "nearest" }); };
@@ -857,14 +965,14 @@
       CC.enLigne.retirer(el).catch(function (e) { if (e.statut !== 404) throw e; }).then(function () { el = null; elEtat = ""; elRetrait = false; elSave(); elAfficher(); redessiner(); toast("Carte retirée"); }, function () { b.disabled = false; toast("Pas retirée : réessaie avec du réseau"); });
     }
     if (act === "el-creer") {
-      var code = document.getElementById("el-code").value.trim(), err = document.getElementById("el-err"), carte = snapshot();
+      var code = cpt ? cpt.jeton : document.getElementById("el-code").value.trim(), err = document.getElementById("el-err"), carte = snapshot();
       var dire = function (t) { var x = document.getElementById("el-err"); if (x) { x.textContent = t; x.hidden = false; } b.disabled = false; };
       err.hidden = true; if (!code) { dire("Écris le code d'activation."); return; }
       if (!document.getElementById("el-relu").checked) { dire("Relis les allergènes de tes plats, puis coche la case."); return; }
       b.disabled = true;
       CC.enLigne.creer(code, carte, appareil()).then(function (r) {
-        el = { id: r.id, cle: r.cle, rev: r.rev, h: trace(JSON.stringify(carte)), date: Date.now() }; elEtat = ""; elSave(); state.modifie = state.modifie || Date.now(); save(); redessiner(); toast("Ta carte est en ligne");
-      }, function (e) { dire(e.statut === 401 ? "Ce code n'est pas le bon." : e.statut === 429 ? "Trop d'essais : attends une minute." : e.statut === 413 ? EL_MSG.lourd : e.statut ? "Le service a refusé la carte. Réessaie plus tard." : "Pas de réponse : vérifie ton réseau et réessaie."); });
+        el = { id: r.id, cle: r.cle || cpt.jeton, rev: r.rev, h: trace(JSON.stringify(carte)), date: Date.now() }; elEtat = ""; elSave(); state.modifie = state.modifie || Date.now(); save(); redessiner(); toast("Ta carte est en ligne");
+      }, function (e) { if (cpt && e.statut === 409) { dire("Ta carte vient d'être mise en ligne depuis un autre appareil."); cptVerifier(); return; } dire(e.statut === 403 ? CPT_MSG.suspendu : e.statut === 401 ? cpt ? CPT_MSG.deconnecte : "Ce code n'est pas le bon." : e.statut === 429 ? "Trop d'essais : attends une minute." : e.statut === 413 ? EL_MSG.lourd : e.statut ? "Le service a refusé la carte. Réessaie plus tard." : "Pas de réponse : vérifie ton réseau et réessaie."); });
     }
   }
   function vCarte() {
@@ -1667,7 +1775,7 @@
     if (act === "sauver") sauver();
     if (act === "installer" && invite) { var iv = invite; iv.prompt(); iv.userChoice.then(function () { invite = null; render(); }); }
     if (act === "rest-no") { aRestaurer = null; render(); }
-    if (act === "rest-yes") { state = aRestaurer; if (!el && cleLue) { el = { id: cleLue.id, cle: cleLue.cle, rev: 0, h: "", date: 0 }; elEtat = ""; elSave(); } aRestaurer = null; gestes = []; state.sauve = Date.now(); pendingInvoice = null; save(); render(); window.scrollTo(0, 0); toast("Fiches restaurées"); }
+    if (act === "rest-yes") { state = aRestaurer; if (!el && cleLue && !CC.compte) { el = { id: cleLue.id, cle: cleLue.cle, rev: 0, h: "", date: 0 }; elEtat = ""; elSave(); } aRestaurer = null; gestes = []; state.sauve = Date.now(); pendingInvoice = null; save(); render(); window.scrollTo(0, 0); toast("Fiches restaurées"); }
     if (act === "edit") { closeMenu(); openEditor(b.dataset.id); }
     if (act === "more") openMenu(b);
     if (act === "dup") {
@@ -1695,6 +1803,7 @@
     if (act === "d-vente") { tab = "ventes"; vue = "saisie"; render(); window.scrollTo(0, 0); }
     if (act === "d-plat") openEditor(null);
     if (act === "trad-l") { tradLang = b.dataset.l; tradOuvert = true; render(); var tl = document.querySelector('[data-act="trad-l"][data-l="' + tradLang + '"]'); if (tl) tl.focus({ preventScroll: true }); return; }
+    if (act.indexOf("cpt-") === 0) { clicCompte(act, b); return; }
     if (act.indexOf("el-") === 0) { clicEnLigne(act, b); return; }
     if (act === "lien") {
       var ko = function () { toast("Copie impossible ici : utilise le QR code"); };
@@ -1866,17 +1975,33 @@
   document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; if (fi) quitter(closeIng); else if (draft || fm) quitter(closeEditor); });
 
   // Envoi de ce qui restait en attente : au retour du réseau, à l'ouverture, et juste avant de quitter
-  window.addEventListener("online", function () { elEssais = 0; envoyerCarte(false); });
-  document.addEventListener("visibilitychange", function () { envoyerCarte(false, document.visibilityState === "hidden"); });
+  window.addEventListener("online", function () { elEssais = 0; envoyerCarte(false); cptEssais = 0; cptVerifier(); });
+  document.addEventListener("visibilitychange", function () { var cache = document.visibilityState === "hidden"; envoyerCarte(false, cache); if (cache) cptEnvoyer(false, true); else cptVerifier(); });
   envoyerCarte(false);
 
   // ---------- Accès restaurateur (démonstration) ----------
   function unlock() { document.body.classList.remove("locked"); var g = document.getElementById("gate"); if (g) g.hidden = true; }
-  try { if (sessionStorage.getItem("cc-pro-ok") === "1") unlock(); } catch (e) {}
+  if (!CC.compte) try { if (sessionStorage.getItem("cc-pro-ok") === "1") unlock(); } catch (e) {}
+  if (CC.compte) { // l'entrée se fait avec un code d'invitation, ou en démonstration
+    var champ = document.getElementById("gate-code"), lu = (/^#code=([A-Za-z0-9-]{12,20})$/.exec(location.hash) || [])[1] || "";
+    document.querySelector('label[for="gate-code"]').textContent = "Ton code"; champ.placeholder = "XXXX-XXXX-XXXX"; champ.setAttribute("inputmode", "text"); champ.setAttribute("autocapitalize", "characters"); champ.setAttribute("spellcheck", "false");
+    document.getElementById("gate-note").innerHTML = 'En entrant, tes fiches (recettes, coûts, ventes) sont sauvegardées dans ton compte. <a href="mentions.html">Tes données</a>. Pas de code ? <a href="pro.html?demo">Essaie la démonstration</a>.';
+    if (lu) { champ.value = lu; try { history.replaceState(null, "", location.pathname); } catch (e) {} }
+    if (cpt && !lu && !/[?&]code\b/.test(location.search)) unlock();
+    cptHabiller();
+    document.getElementById("cpt-barre").addEventListener("click", function (e) { var b = e.target.closest("[data-act]"); if (b) clicCompte(b.dataset.act, b); }); // hors de #view
+  }
   // Lien de démonstration (pro.html?demo) : ouvre sans code. Le code 1234 est public, il ne protège rien.
   if (/[?&]demo\b/.test(location.search)) { try { sessionStorage.setItem("cc-pro-ok", "1"); } catch (e) {} unlock(); }
   document.getElementById("gate-form").addEventListener("submit", function (e) {
     e.preventDefault();
+    if (CC.compte) {
+      var bo = e.target.querySelector("button"), er = document.getElementById("gate-err"); bo.disabled = true; er.hidden = true;
+      cptOuvrir(document.getElementById("gate-code").value).then(function () { try { history.replaceState(null, "", location.pathname + "#" + tab); } catch (x) {} unlock(); render(); cptAfficher(); cptVerifier(); }, function (x) {
+        er.textContent = x.statut === 401 || x.statut === 422 ? "Ce code n'est pas bon, a déjà servi ou a expiré. Demande-en un nouveau." : x.statut === 429 ? "Trop d'essais : attends une minute." : "Pas de réponse : vérifie ton réseau et réessaie."; er.hidden = false;
+      }).then(function () { bo.disabled = false; });
+      return;
+    }
     if (document.getElementById("gate-code").value.trim() === "1234") {
       try { sessionStorage.setItem("cc-pro-ok", "1"); } catch (e2) {}
       unlock(); render();
@@ -1885,6 +2010,7 @@
 
   save();
   render();
+  cptPret = true; cptVerifier();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { movePill.resizing = true; movePill(); movePill.resizing = false; });
 })();
 </script>

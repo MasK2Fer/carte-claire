@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Gestion · Carte Claire</title>
+<link rel="icon" href="icones/icone-192.png" type="image/png">
+<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="pro.css?v=21">
+<style>
+.gestion { max-width: 640px; margin-inline: auto; padding: 24px 16px 64px; display: flex; flex-direction: column; gap: 20px; }
+.gestion [hidden] { display: none; } .gestion form { display: flex; flex-direction: column; gap: 12px; }
+#suite, #liste { display: flex; flex-direction: column; gap: 16px; }
+.lien { overflow-wrap: anywhere; }
+</style>
+</head>
+<body class="app">
+<main class="gestion">
+  <h2>Gestion de Carte Claire</h2>
+  <form id="entree" class="card"><div class="field"><label class="label" for="cle">Code de gestion</label><input id="cle" type="password" autocomplete="off" required></div><button class="btn primary">Entrer</button></form>
+  <p id="erreur" class="small el-souci" role="alert" hidden></p>
+  <div id="suite" hidden>
+    <form id="inviter" class="card"><p class="label">Inviter un restaurant</p><div class="field"><label class="label" for="resto">Nom du restaurant</label><input id="resto" type="text" maxlength="80" autocomplete="off" required></div><button class="btn primary">Créer l’invitation</button></form>
+    <div id="invitation" class="card" hidden></div>
+    <h3 id="compte-titre"></h3><div id="liste"></div>
+  </div>
+</main>
+<script src="commun.js?v=21"></script>
+<script src="gestion.js?v=21"></script>
+</body>
+</html>
