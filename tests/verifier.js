@@ -145,7 +145,7 @@ function controlerTri() {
     await k.close();
 
     console.log("Pages");
-    for (var u of ["index.html", "carte.html", "pro.html?demo#recettes", "pro.html?demo#allergenes", "pro.html?demo#carte", "pro.html?demo#ventes", "pro.html?demo#marges"]) {
+    for (var u of ["index.html", "carte.html", "mentions.html", "pro.html?demo#recettes", "pro.html?demo#allergenes", "pro.html?demo#carte", "pro.html?demo#ventes", "pro.html?demo#marges"]) {
       var n = await ctx.newPage(); n.on("pageerror", function (e) { erreurs.push(e.message); }); await n.goto(base + u); await n.waitForTimeout(250);
       ok(u, await n.evaluate(function () { return document.body.innerText.trim().length > 200 && document.documentElement.scrollWidth <= innerWidth; }), "vide ou déborde de l'écran"); await n.close();
     }

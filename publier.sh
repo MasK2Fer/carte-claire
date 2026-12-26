@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 node tests/verifier.js
 node --no-warnings tests/en-ligne.js
 V=$(sed -n 's/^var V = "\([0-9]*\)".*/\1/p' sw.js); N=$((V + 1))
-for f in index.html pro.html carte.html style.css sw.js; do
+for f in index.html pro.html carte.html mentions.html style.css sw.js; do
   sed "s/?v=$V\"/?v=$N\"/g; s/^var V = \"$V\"/var V = \"$N\"/" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 done
 git add -A && git commit -qm "$1" && git push origin main && echo "Version $N envoyée"

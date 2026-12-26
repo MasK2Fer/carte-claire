@@ -286,3 +286,4 @@ body.pro.locked { padding-bottom: 0; }
 #el-barre { margin-bottom: var(--space-md); }
 #trad-details .field { margin-top: var(--space-md); }
 #trad-compte { margin-top: var(--space-sm); }
+.el-relu { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding-block: 4px; cursor: pointer; } .el-relu input { flex: none; width: 22px; height: 22px; margin: 0; }

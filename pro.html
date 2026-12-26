@@ -49,6 +49,7 @@
   <main id="view" class="wrap"></main>
   <footer class="pied no-print">
   <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur. Si tu mets ta carte en ligne, seul ce que voient tes clients est envoyé : plats, prix, allergènes et style.</p>
+  <p class="intro"><a href="mentions.html">Mentions légales et données</a></p>
   <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
     <li><b>26 décembre 2026</b> : calendrier du mois dans l’onglet Service, Résultats. Ce qu’il te reste chaque jour, le détail en touchant un jour, et ce qu’un prix conseillé te ferait gagner. Boutons plus grands sur la carte client.</li>
     <li><b>25 décembre 2026</b> : traduis les noms de tes plats, boissons et menus, en anglais, espagnol, allemand et italien. Dans chaque fiche, ou toute la carte d’un coup dans l’onglet Carte client.</li>
@@ -840,7 +841,7 @@
     if (!el) {
       var non = empeche();
       return '<div class="card" id="en-ligne"><p class="label">Mettre ma carte en ligne</p><p class="small muted">Tes clients verront tes vrais plats, prix et allergènes, toujours à jour. Tes recettes, coûts et marges restent sur cet appareil.</p>' +
-        (non ? '<p class="small el-souci">' + esc(non) + "</p>" : '<div class="field"><label class="label" for="el-code">Code d\'activation</label><input id="el-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"></div><p class="small el-souci" id="el-err" role="alert" hidden></p><button class="btn primary" data-act="el-creer">Mettre en ligne</button>') + "</div>";
+        (non ? '<p class="small el-souci">' + esc(non) + "</p>" : '<div class="field"><label class="label" for="el-code">Code d\'activation</label><input id="el-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"></div><label class="small el-relu"><input type="checkbox" id="el-relu"><span>J\'ai relu les allergènes de chaque plat, traces comprises. Je les vérifierai à chaque changement de recette ou de fournisseur.</span></label><p class="small el-souci" id="el-err" role="alert" hidden></p><button class="btn primary" data-act="el-creer">Mettre en ligne</button>') + "</div>";
     }
     return '<div class="card" id="en-ligne"><p class="label">Ma carte est en ligne</p><div id="el-etat">' + elBloc() + "</div>" +
       (elRetrait ? '<div class="confirm"><b>Retirer la carte ?</b><span class="small">Le QR code posé sur tes tables ne marchera plus, même si tu la remets en ligne ensuite.</span><div class="row"><button class="btn danger" data-act="el-retirer-oui">Oui, retirer</button><button class="btn" data-act="el-retirer-non">Annuler</button></div></div>' :
@@ -859,6 +860,7 @@
       var code = document.getElementById("el-code").value.trim(), err = document.getElementById("el-err"), carte = snapshot();
       var dire = function (t) { var x = document.getElementById("el-err"); if (x) { x.textContent = t; x.hidden = false; } b.disabled = false; };
       err.hidden = true; if (!code) { dire("Écris le code d'activation."); return; }
+      if (!document.getElementById("el-relu").checked) { dire("Relis les allergènes de tes plats, puis coche la case."); return; }
       b.disabled = true;
       CC.enLigne.creer(code, carte, appareil()).then(function (r) {
         el = { id: r.id, cle: r.cle, rev: r.rev, h: trace(JSON.stringify(carte)), date: Date.now() }; elEtat = ""; elSave(); state.modifie = state.modifie || Date.now(); save(); redessiner(); toast("Ta carte est en ligne");

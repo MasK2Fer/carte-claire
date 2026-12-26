@@ -42,6 +42,8 @@ function base() { // la petite partie de D1 utilisée par le serveur
     ok("refusée si une fiche est à vérifier", /À vérifier/.test(await p.innerText("#en-ligne")));
     await modif("function(s){s.recettes[1].statut='ok';}"); await p.reload();
     await p.fill("#el-code", "mauvais-code-000"); await p.click("[data-act=el-creer]"); await p.locator("#el-err:not([hidden])").waitFor();
+    ok("refusée si les allergènes ne sont pas relus", /coche la case/.test(await p.innerText("#el-err")));
+    await p.check("#el-relu"); await p.click("[data-act=el-creer]"); await p.waitForFunction(function () { return !/coche la case/.test(document.getElementById("el-err").textContent) && !document.getElementById("el-err").hidden; }); await p.locator("#el-err:not([hidden])").waitFor();
     ok("mauvais code refusé", /pas le bon/.test(await p.innerText("#el-err")) && !await etat(p));
     await p.fill("#el-code", CODE); await p.click("[data-act=el-creer]"); await p.locator("#el-etat").waitFor();
     var l = await etat(p); ok("carte en ligne, clé gardée sur l'appareil", l && l.id.length === 12 && l.cle.length === 43);
