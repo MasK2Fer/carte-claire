@@ -80,7 +80,7 @@ details summary:hover { text-decoration: none; color: var(--color-ink); }
 .top + #view > .seg:not(.deux, .trois) { margin-top: -16px; }
 .seg button:focus-visible { outline-offset: -3px; border-radius: 8px; }
 .seg.deux, .seg.trois { gap: 4px; padding: 4px; border: 0; border-radius: 12px; background: var(--color-paper-3); }
-.seg.deux button, .seg.trois button { min-height: 44px; border-radius: 9px; background: transparent; color: var(--color-ink-2); font-size: 0.9375rem; transition: background-color var(--dur-short) var(--ease-out); }
+.seg.deux button, .seg.trois button { min-height: 44px; border-radius: 8px; background: transparent; color: var(--color-ink-2); font-size: 0.9375rem; transition: background-color var(--dur-short) var(--ease-out); }
 .field .seg button { min-height: 44px; }
 .seg.deux button[aria-pressed="true"], .seg.trois button[aria-pressed="true"] { background: #fff; color: var(--color-ink); font-weight: 600; box-shadow: 0 1px 3px oklch(21% 0.015 255 / .14); }
 
@@ -225,7 +225,7 @@ label.pastille.choisie { outline: 2px solid var(--color-ink); outline-offset: 2p
   .apercu-zone.grand { position: sticky; } .apercu-zone.grand .apercu-cadre { height: calc(100dvh - 252px); } .apercu-zone [data-act="grand"] { display: none; }
 }
 .qr-carte { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; }
-.qr-carte .qr-box { padding: 12px; } .qr-carte #qr img, .qr-carte #qr canvas { width: 128px; height: 128px; }
+.qr-carte .qr-box { padding: 0; overflow: hidden; } .qr-carte #qr img { width: 160px; height: 160px; }
 .qr-carte > div:last-child { display: flex; flex-direction: column; gap: 12px; }
 @media (max-width: 420px) { .qr-carte { grid-template-columns: minmax(0, 1fr); } .qr-carte .qr-box { justify-self: start; } }
 .resto-logo { flex: none; max-width: 56px; height: 32px; object-fit: contain; }

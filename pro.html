@@ -20,8 +20,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <title>Carte Claire · Restaurateur</title>
-<link rel="stylesheet" href="style.css?v=19">
-<link rel="stylesheet" href="pro.css?v=19" media="screen">
+<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="pro.css?v=20" media="screen">
 </head>
 <body class="locked app pro">
 <div class="gate" id="gate">
@@ -81,9 +81,9 @@
 <div id="toast-root"></div>
 <button id="maj" class="maj no-print" type="button" hidden><span>Nouvelle version prête</span><b>Mettre à jour</b></button>
 
-<script src="qrcode.min.js?v=19"></script>
-<script src="commun.js?v=19"></script>
-<script src="enligne.js?v=19"></script>
+<script src="qrcode.min.js?v=20"></script>
+<script src="commun.js?v=20"></script>
+<script src="enligne.js?v=20"></script>
 <script>
 (function () {
   "use strict";
@@ -880,8 +880,12 @@
     if (!box) return;
     box.innerHTML = "";
     try {
-      new QRCode(box, { text: lienCarte(), width: 200, height: 200, colorDark: "#111111", colorLight: "#FFFFFF", correctLevel: el && CC.enLigne.actif ? QRCode.CorrectLevel.M : QRCode.CorrectLevel.L });
-      box.removeAttribute("title"); var qi = box.querySelector("img"); if (qi) qi.alt = "";
+      var qr = new QRCode(document.createElement("div"), { text: lienCarte(), width: 200, height: 200, colorDark: "#111111", colorLight: "#FFFFFF", correctLevel: el && CC.enLigne.actif ? QRCode.CorrectLevel.M : QRCode.CorrectLevel.L });
+      // Redessiné avec 4 carrés blancs autour, dans l'image même : la marge reste si on l'enregistre ou l'imprime
+      var m = qr._oQRCode, n = m.getModuleCount(), k = 12, cote = (n + 8) * k, cv = document.createElement("canvas"), g = cv.getContext("2d");
+      cv.width = cv.height = cote; g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, cote, cote); g.fillStyle = "#111111";
+      for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (m.isDark(y, x)) g.fillRect((x + 4) * k, (y + 4) * k, k, k);
+      var qi = new Image(); qi.alt = ""; qi.src = cv.toDataURL("image/png"); box.appendChild(qi);
     } catch (e) { box.innerHTML = '<p class="small muted" style="line-height:1.4">QR code indisponible ici.</p>'; }
   }
   // Pendant un réglage, seul l'aperçu change : le champ en cours garde la main
@@ -1311,8 +1315,10 @@
     } else {
       h += '<div class="alert okay"><b>Tout est sous le coût matière visé.</b></div>';
     }
+    // Échelle commune : 60 %, ou plus si une fiche dépasse, pour que deux barres pleines ne cachent pas un écart
+    var ech = Math.min(1, rs.map(ratio).concat(menus.map(function (x) { return x.t.r; })).reduce(function (a, b) { return Math.max(a, b || 0); }, 0.6));
     var barre = function (nom, c, x, but) {
-      var w = Math.min(x / 0.6, 1) * 100, tg = Math.min(but / 0.6, 1) * 100;
+      var w = Math.min(x / ech, 1) * 100, tg = Math.min(but / ech, 1) * 100;
       return '<div class="bar-row"><span>' + esc(nom) + '</span><span class="num small">' + eur(c) + " · " + pct(x) + '</span><div class="bar" aria-hidden="true"><i class="' + (x > but ? "over" : "") + '" style="width:' + w.toFixed(1) + '%"></i><span class="target" style="left:' + tg.toFixed(1) + '%"></span></div></div>';
     };
     var bloc = function (titre, lignes, note) { return lignes ? '<div class="card"><p class="label">' + titre + "</p>" + lignes + '<p class="small muted">' + note + "</p></div>" : ""; };

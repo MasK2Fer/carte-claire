@@ -120,6 +120,15 @@ function controlerTri() {
     ok("fiche modifiée : fermer demande confirmation", await feuille.count() === 1 && await p.inputValue("#f-nom") === "Ne pas perdre");
     await p.locator("#quitter .danger").click(); await feuille.waitFor({ state: "detached" });
 
+    console.log("QR code");
+    var z = await ctx.newPage(); await z.goto(base + "pro.html?demo#carte"); await z.waitForFunction(function () { var i = document.querySelector("#qr img"); return i && i.naturalWidth; });
+    var marge = await z.evaluate(function () {
+      var i = document.querySelector("#qr img"), n = i.naturalWidth, c = document.createElement("canvas"); c.width = c.height = n; var g = c.getContext("2d"); g.drawImage(i, 0, 0);
+      var d = g.getImageData(0, 0, n, n).data, noir = function (x, y) { return d[(y * n + x) * 4] < 128; }, a = 0, b; while (a < n && !noir(a, a)) a++; b = a; while (b < n && noir(b, a)) b++;
+      return a / ((b - a) / 7);
+    });
+    ok("4 carrés blancs autour, dans l'image", marge >= 4, "marge de " + marge); await z.close();
+
     console.log("Calendrier des résultats");
     var k = await ctx.newPage(); k.on("pageerror", function (e) { erreurs.push(e.message); });
     await k.goto(base + "pro.html?demo#ventes"); await k.click("#vv-bilan");
