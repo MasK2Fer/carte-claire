@@ -1,5 +1,5 @@
 /* Utilisation sans réseau et mises à jour immédiates. À chaque mise en ligne, lancer ./publier.sh : il change V ici et les ?v= partout. */
-var V = "20", CACHE = "carte-claire-v" + V, q = "?v=" + V;
+var V = "21", CACHE = "carte-claire-v" + V, q = "?v=" + V;
 var FICHIERS = ["./", "index.html", "pro.html", "carte.html", "mentions.html", "manifest.webmanifest",
   "style.css" + q, "pro.css" + q, "fonts.css" + q, "tokens.css" + q, "base.css" + q, "commun.js" + q, "enligne.js" + q, "qrcode.min.js" + q,
   "icones/icone-180.png", "icones/icone-192.png", "icones/icone-512.png",
