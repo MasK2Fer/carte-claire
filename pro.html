@@ -20,8 +20,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <title>Carte Claire · Restaurateur</title>
-<link rel="stylesheet" href="style.css?v=18">
-<link rel="stylesheet" href="pro.css?v=18" media="screen">
+<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="pro.css?v=19" media="screen">
 </head>
 <body class="locked app pro">
 <div class="gate" id="gate">
@@ -50,6 +50,7 @@
   <footer class="pied no-print">
   <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur. Si tu mets ta carte en ligne, seul ce que voient tes clients est envoyé : plats, prix, allergènes et style.</p>
   <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
+    <li><b>26 décembre 2026</b> : calendrier du mois dans l’onglet Service, Résultats. Ce qu’il te reste chaque jour, le détail en touchant un jour, et ce qu’un prix conseillé te ferait gagner. Boutons plus grands sur la carte client.</li>
     <li><b>25 décembre 2026</b> : traduis les noms de tes plats, boissons et menus, en anglais, espagnol, allemand et italien. Dans chaque fiche, ou toute la carte d’un coup dans l’onglet Carte client.</li>
     <li><b>25 décembre 2026</b> : ta carte peut être mise en ligne. Tes clients voient tes vrais plats, toujours à jour, avec un QR code qui ne change plus. Il faut un code d’activation (onglet Carte client).</li>
     <li><b>24 décembre 2026</b> : nouveau plat d’exemple avec trois préparations maison : paleron de bœuf, purée à la truffe, carottes glacées à l’orange et jus au vin rouge.</li>
@@ -80,9 +81,9 @@
 <div id="toast-root"></div>
 <button id="maj" class="maj no-print" type="button" hidden><span>Nouvelle version prête</span><b>Mettre à jour</b></button>
 
-<script src="qrcode.min.js?v=18"></script>
-<script src="commun.js?v=18"></script>
-<script src="enligne.js?v=18"></script>
+<script src="qrcode.min.js?v=19"></script>
+<script src="commun.js?v=19"></script>
+<script src="enligne.js?v=19"></script>
 <script>
 (function () {
   "use strict";
@@ -987,7 +988,7 @@
   // ---------- Ventes par service ----------
   // Une vente garde le prix et le coût du jour : changer une fiche plus tard ne réécrit pas le passé.
   var FAMILLES = { entree: "Entrée", plat: "Plat", dessert: "Dessert", autre: "Autre (fromage, à partager…)" };
-  var SERVICES = { midi: "Midi", soir: "Soir" }, vue = "direct", periode = 7, rang = null;
+  var SERVICES = { midi: "Midi", soir: "Soir" }, vue = "direct", periode = "mois", mois = null, jour = null, rang = null;
   function iso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function decale(j, n) { var p = j.split("-"); return iso(new Date(+p[0], p[1] - 1, +p[2] + n, 12)); }
   function maintenant() { // avant 5 h du matin, on est encore dans le service de la veille au soir
@@ -1157,25 +1158,71 @@
     l.forEach(function (a) { var i = rang.indexOf(a.id); h += '<button class="rang" id="vr-' + esc(a.id) + '" data-act="v-touche" data-id="' + esc(a.id) + '" aria-pressed="' + (i >= 0) + '"><span class="num">' + (i < 0 ? "–" : i + 1) + "</span><span>" + esc(a.nom) + "</span></button>"; });
     return h + "</div>";
   }
+  // Calendrier : ce qu'il reste chaque jour du mois, plus foncé quand la journée a rapporté davantage
+  function moisDecale(m, n) { var p = m.split("-"); return iso(new Date(+p[0], +p[1] - 1 + n, 1, 12)).slice(0, 7); }
+  function moisFr(m) { var p = m.split("-"); return new Date(+p[0], p[1] - 1, 1, 12).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); }
+  function rond(x) { return nb(Math.round(x) || 0, 0) + "\u00a0€"; }
+  function resteService(vs, j, k) { var v = vs.filter(function (x) { return x.date === j && x.service === k; })[0]; return v ? total(v.lignes).reste : null; }
+  function navMois() {
+    var fl = function (id, n, nom, d, off) { return '<button class="btn" id="' + id + '" data-act="v-mois" data-n="' + n + '" aria-label="' + nom + '"' + (off ? " disabled" : "") + '><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg></button>'; };
+    return '<div class="mois-nav">' + fl("vm-avant", -1, "Mois précédent", "M15 5l-7 7 7 7") + '<h3 aria-live="polite">' + moisFr(mois) + "</h3>" + fl("vm-apres", 1, "Mois suivant", "M9 5l7 7-7 7", mois >= iso(new Date()).slice(0, 7)) + "</div>";
+  }
+  function vCalendrier(vs) {
+    var p = mois.split("-"), n = new Date(+p[0], +p[1], 0, 12).getDate(), vide = (new Date(+p[0], p[1] - 1, 1, 12).getDay() + 6) % 7, r = {}, max = 0;
+    vs.forEach(function (v) { r[v.date] = (r[v.date] || 0) + total(v.lignes).reste; });
+    Object.keys(r).forEach(function (j) { max = Math.max(max, r[j]); });
+    if (!jour || r[jour] == null && jour.slice(0, 7) !== mois) jour = Object.keys(r).sort().pop();
+    var h = '<div class="cal"><div class="cal-grille cal-tete" aria-hidden="true">' + ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."].map(function (x) { return "<span>" + x + "</span>"; }).join("") + '</div><div class="cal-grille">';
+    for (var i = 1; i <= n; i++) {
+      var j = mois + "-" + ("0" + i).slice(-2), x = r[j], pose = i === 1 && vide ? ' style="grid-column-start:' + (vide + 1) + '"' : "";
+      if (x == null) { h += '<span class="cal-jour"' + pose + "><span>" + i + "</span></span>"; continue; }
+      var f = max > 0 ? x / max : 0, t = Math.abs(x) >= 9999.5 ? nb(x / 1000, 1) + "k" : nb(Math.round(x) || 0, 0);
+      h += '<button class="cal-jour n' + (f > 0.85 ? 4 : f > 0.65 ? 3 : f > 0.4 ? 2 : 1) + '" id="vj-' + j + '" data-act="v-jour" data-j="' + j + '" aria-pressed="' + (j === jour) + '" aria-label="' + jourFr(j, true) + " : " + rond(x) + '"' + pose + "><span>" + i + "</span><b>" + t + "</b></button>";
+    }
+    return h + '</div><p class="small muted">En euros hors taxes. Plus la case est foncée, plus la journée a rapporté. Touche un jour pour le détail.</p></div>';
+  }
+  function vJour(vs) {
+    var l = [].concat.apply([], vs.filter(function (v) { return v.date === jour; }).map(function (v) { return v.lignes; })), par = {};
+    if (!l.length) return "";
+    l.forEach(function (x) { var y = par[x.id] || (par[x.id] = { nom: x.nom, r: 0 }); y.r += x.q * (x.ht - x.cout); });
+    var top = Object.keys(par).map(function (k) { return par[k]; }).sort(function (a, b) { return b.r - a.r; }).slice(0, 3), nom = jourFr(jour, true);
+    var li = function (a, b) { return '<div class="cal-ligne"><span>' + a + '</span><b class="num">' + b + "</b></div>"; };
+    var sv = Object.keys(SERVICES).map(function (k) { var x = resteService(vs, jour, k); return li(SERVICES[k], x == null ? "–" : rond(x)); }).join("");
+    return '<div class="card" id="v-jour"><div class="cal-ligne cal-titre"><h3>' + nom.charAt(0).toUpperCase() + nom.slice(1) + '</h3><b class="num">' + rond(total(l).reste) + "</b></div>" + sv + '<p class="small muted">Ce qui a le plus rapporté</p>' + top.map(function (x) { return li(esc(x.nom), rond(x.r)); }).join("") + "</div>";
+  }
+  // Gain possible : la fiche au-dessus du coût visé qui aurait le plus rapporté au prix conseillé, sur les ventes du mois
+  function vGain(toutes) {
+    var c = state.recettes.filter(function (x) { return x.prix > 0 && ratio(x) > cible(x); }).map(function (x) { return { id: x.id, nom: x.nom, prix: x.prix, p: conseille(x) }; })
+      .concat(state.menus.map(function (m) { return { m: m, t: calcMenu(m) }; }).filter(function (x) { return x.t.r > state.cible / 100; }).map(function (x) { return { id: x.m.id, nom: x.m.nom, prix: x.m.prix, p: x.t.conseille }; }));
+    c.forEach(function (x) { x.g = toutes.reduce(function (s, l) { return l.id === x.id && l.prix > 0 && l.prix < x.p ? s + l.q * (x.p - l.prix) * l.ht / l.prix : s; }, 0); });
+    var b = c.filter(function (x) { return x.g >= 1; }).sort(function (x, y) { return y.g - x.g; })[0];
+    return b ? '<div class="alert okay"><b>Tu pourrais gagner ' + rond(b.g) + ' de plus</b><span>« ' + esc(b.nom) + ' » à <span class="num">' + eur(b.p) + '</span> au lieu de <span class="num">' + eur(b.prix) + "</span> : c'est le gain hors taxes de ce mois, si tu en avais vendu autant.</span></div>" : "";
+  }
   function vBilan() {
-    var fin = quand.date, debut = decale(fin, 1 - periode), vs = state.ventes.filter(function (v) { return v.date >= debut && v.date <= fin && v.lignes.length; });
-    var h = '<div class="field"><label class="label" for="v-date">Jusqu\'au</label><input id="v-date" type="date" max="' + iso(new Date()) + '" value="' + fin + '"></div><div class="seg trois" role="group" aria-label="Période">';
-    [[1, "Ce jour"], [7, "7 jours"], [30, "30 jours"]].forEach(function (p) { h += '<button id="vp-' + p[0] + '" data-act="v-periode" data-k="' + p[0] + '" aria-pressed="' + (p[0] === periode) + '">' + p[1] + "</button>"; });
-    h += "</div>";
+    var auMois = periode === "mois", ici = iso(new Date());
+    if (!mois) mois = state.ventes.filter(function (v) { return v.lignes.length && v.date <= ici; }).map(function (v) { return v.date; }).concat(state.ventes.length ? [] : ici).sort().pop() || ici;
+    mois = mois.slice(0, 7);
+    var fin = auMois ? mois + "-31" : quand.date, debut = auMois ? mois + "-01" : decale(fin, 1 - periode), vs = state.ventes.filter(function (v) { return v.date >= debut && v.date <= fin && v.lignes.length; });
+    var h = '<div class="seg trois" role="group" aria-label="Période">';
+    [["mois", "Le mois"], [7, "7 jours"], [1, "Un jour"]].forEach(function (p) { h += '<button id="vp-' + p[0] + '" data-act="v-periode" data-k="' + p[0] + '" aria-pressed="' + (p[0] === periode) + '">' + p[1] + "</button>"; });
+    h += "</div>" + (auMois ? navMois() : '<div class="field"><label class="label" for="v-date">' + (periode === 1 ? "Jour" : "Jusqu'au") + '</label><input id="v-date" type="date" max="' + ici + '" value="' + fin + '"></div>');
     if (!vs.length) return h + '<div class="card"><p>Aucune vente saisie sur cette période.</p></div>';
     var toutes = [].concat.apply([], vs.map(function (v) { return v.lignes; })), t = total(toutes), par = {};
     toutes.forEach(function (l) { var x = par[l.id] || (par[l.id] = { id: l.id, nom: l.nom, type: l.type, l: [] }); x.l.push(l); x.nom = l.nom; });
     var arts = Object.keys(par).map(function (k) { var x = par[k]; x.t = total(x.l); x.u = x.t.reste / x.t.q; return x; });
-    h += '<div class="card"><p class="label">' + (periode === 1 ? "Ce jour" : "Du " + jourFr(debut) + " au " + jourFr(fin)) + '</p><p class="gros num">' + eur(t.reste) + '</p><p>Ce qu\'il reste hors taxes, une fois les produits payés.</p><div class="meta"><span>Ventes <span class="num">' + eur(t.ttc) + '</span> TTC, soit <span class="num">' + eur(t.ht) + '</span> HT</span><span>Produits <span class="num">' + eur(t.cout) + '</span></span><span class="pill ' + (t.r > state.cible / 100 ? "bad" : "ok") + '">' + pct(t.r) + '</span></div><p class="small muted">Salaires, loyer et charges ne sont pas déduits. Les coûts suivent tes fiches : une perte ou un cadeau non saisi n\'y est pas.</p></div>';
+    h += '<div class="card"><p class="label">' + (auMois ? "Il te reste en " + moisFr(mois).replace(/ \d+$/, "") : periode === 1 ? "Ce jour" : "Du " + jourFr(debut) + " au " + jourFr(fin)) + '</p><p class="gros num">' + (auMois ? rond(t.reste) : eur(t.reste)) + '</p><p>Ce qu\'il reste hors taxes, une fois les produits payés.</p><div class="meta"><span>Ventes <span class="num">' + eur(t.ttc) + '</span> TTC, soit <span class="num">' + eur(t.ht) + '</span> HT</span><span>Produits <span class="num">' + eur(t.cout) + '</span></span><span class="pill ' + (t.r > state.cible / 100 ? "bad" : "ok") + '">' + pct(t.r) + '</span></div><p class="small muted">Salaires, loyer et charges ne sont pas déduits. Les coûts suivent tes fiches : une perte ou un cadeau non saisi n\'y est pas.</p></div>';
+    if (auMois) h += vCalendrier(vs) + vJour(vs) + vGain(toutes);
     // Service par service
+    else {
     var jours = uniq(vs.map(function (v) { return v.date; })).sort().reverse();
     h += '<div class="card"><p class="label">Reste par service (HT)</p><table class="ing-table"><thead><tr><th>Jour</th><th class="r">Midi</th><th class="r">Soir</th><th class="r">Total</th></tr></thead><tbody>';
     jours.forEach(function (j) {
-      var c = Object.keys(SERVICES).map(function (k) { var v = vs.filter(function (x) { return x.date === j && x.service === k; })[0]; return v ? total(v.lignes).reste : null; });
+      var c = Object.keys(SERVICES).map(function (k) { return resteService(vs, j, k); });
       var f = function (x) { return x == null ? "–" : nb(x, 0) + " €"; };
       h += "<tr><td>" + jourFr(j) + '</td><td class="r num">' + f(c[0]) + '</td><td class="r num">' + f(c[1]) + '</td><td class="r num">' + f((c[0] || 0) + (c[1] || 0)) + "</td></tr>";
     });
     h += "</tbody></table></div>";
+    }
     // Classements
     var classe = function (titre, l, val, txt, note) {
       var max = val(l[0]) || 1;
@@ -1219,7 +1266,9 @@
     if (act === "v-reporter") { aReporter().forEach(function (x) { vendre(x[0], x[1]); }); render(); toast("Ventes remplies : vérifie avec ton ticket"); }
     if (act === "v-vue") { vue = b.dataset.k; rang = null; garde(); }
     if (act === "v-service") { quand.service = b.dataset.k; garde(); }
-    if (act === "v-periode") { periode = +b.dataset.k; garde(); }
+    if (act === "v-periode") { periode = b.dataset.k === "mois" ? "mois" : +b.dataset.k; garde(); }
+    if (act === "v-mois") { mois = moisDecale(mois, +b.dataset.n); jour = null; garde(); }
+    if (act === "v-jour") { jour = b.dataset.j; garde(); }
     if (act === "v-vider") { state.ventes = state.ventes.filter(function (v) { return !v.ex; }); touch(); render(); toast("Exemples effacés"); }
     if (act === "v-moins" || act === "v-plus") {
       var i = document.getElementById("vq-" + b.dataset.id), q = Math.max(0, (parseInt(i.value, 10) || 0) + (act === "v-plus" ? 1 : -1));

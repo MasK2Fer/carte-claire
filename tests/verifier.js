@@ -120,6 +120,21 @@ function controlerTri() {
     ok("fiche modifiée : fermer demande confirmation", await feuille.count() === 1 && await p.inputValue("#f-nom") === "Ne pas perdre");
     await p.locator("#quitter .danger").click(); await feuille.waitFor({ state: "detached" });
 
+    console.log("Calendrier des résultats");
+    var k = await ctx.newPage(); k.on("pageerror", function (e) { erreurs.push(e.message); });
+    await k.goto(base + "pro.html?demo#ventes"); await k.click("#vv-bilan");
+    var cal = await k.evaluate(function () {
+      var e = JSON.parse(localStorage.getItem("carte-claire-maquette-v1")), jours = Array.prototype.slice.call(document.querySelectorAll("button.cal-jour")), mois = jours[0].dataset.j.slice(0, 7), r = {}, n = 0;
+      e.ventes.forEach(function (v) { if (v.date.slice(0, 7) === mois) v.lignes.forEach(function (l) { n += l.q * (l.ht - l.cout); r[v.date] = (r[v.date] || 0) + l.q * (l.ht - l.cout); }); });
+      var lit = function (s) { return +s.replace(/[^0-9-]/g, ""); };
+      return { ecart: jours.filter(function (b) { return lit(b.querySelector("b").textContent) !== Math.round(r[b.dataset.j]); }).length, jours: jours.length === Object.keys(r).length, total: lit(document.querySelector(".gros").textContent) === Math.round(n) };
+    });
+    ok("chaque jour et le total du mois sont justes", !cal.ecart && cal.jours && cal.total, JSON.stringify(cal));
+    var j1 = k.locator("button.cal-jour").first(); await j1.click();
+    ok("toucher un jour ouvre son détail", await j1.getAttribute("aria-pressed") === "true" && (await k.innerText("#v-jour .cal-titre b")).replace(/\D/g, "") === (await j1.locator("b").innerText()).replace(/\D/g, ""));
+    await k.click("#vm-avant"); await k.click("#vm-avant"); ok("un mois sans vente le dit", /Aucune vente/.test(await k.innerText("#view")));
+    await k.close();
+
     console.log("Pages");
     for (var u of ["index.html", "carte.html", "pro.html?demo#recettes", "pro.html?demo#allergenes", "pro.html?demo#carte", "pro.html?demo#ventes", "pro.html?demo#marges"]) {
       var n = await ctx.newPage(); n.on("pageerror", function (e) { erreurs.push(e.message); }); await n.goto(base + u); await n.waitForTimeout(250);
