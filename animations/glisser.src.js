@@ -1,5 +1,5 @@
 // Glisser une fiche à sa place : dnd kit (MIT). Chargé seulement quand on ouvre la liste.
-import { DragDropManager, PointerSensor, PointerActivationConstraints, KeyboardSensor, Accessibility } from "@dnd-kit/dom";
+import { DragDropManager, PointerSensor, PointerActivationConstraints, KeyboardSensor, Accessibility, AutoScroller } from "@dnd-kit/dom";
 import { Sortable } from "@dnd-kit/dom/sortable";
 window.glisserListe = function (liste, change) {
   var lignes = Array.prototype.slice.call(liste.children), tous = [];
@@ -9,6 +9,7 @@ window.glisserListe = function (liste, change) {
     sensors: [PointerSensor.configure({ activationConstraints: [new PointerActivationConstraints.Distance({ value: 3 })] }), KeyboardSensor],
     plugins: function (d) {
       return d.map(function (p) {
+        if (p === AutoScroller) return AutoScroller.configure({ acceleration: 10, threshold: { x: 0, y: 0.15 } });
         return p !== Accessibility ? p : Accessibility.configure({
           screenReaderInstructions: { draggable: "Espace pour prendre la fiche, flèches haut et bas pour la déplacer, Espace pour la poser, Échap pour annuler." },
           announcements: {

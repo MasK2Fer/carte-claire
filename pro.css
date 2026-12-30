@@ -293,3 +293,4 @@ chiffre-defile { font-variant-numeric: tabular-nums; --number-flow-mask-height: 
 .rang.glisse[data-dnd-dragging] { border-radius: var(--radius-pill); border-bottom-color: transparent; box-shadow: 0 12px 32px -8px oklch(21% 0.015 255 / .35); }
 .poignee { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--color-muted); cursor: grab; touch-action: none; }
 .poignee svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.tete-calc { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: var(--color-muted); font-size: var(--text-sm); } .tete-calc b { color: var(--color-ink); font-weight: 600; }

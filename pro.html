@@ -51,6 +51,7 @@
   <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur. Si tu mets ta carte en ligne, seul ce que voient tes clients est envoyé : plats, prix, allergènes et style.</p>
   <p class="intro"><a href="mentions.html">Mentions légales et données</a></p>
   <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
+    <li><b>30 décembre 2026</b> : dans une fiche, les chiffres défilent quand tu changes un prix ou une quantité, et restent visibles en haut. Dans Service, range tes fiches comme ton ticket en les faisant glisser.</li>
     <li><b>26 décembre 2026</b> : calendrier du mois dans l’onglet Service, Résultats. Ce qu’il te reste chaque jour, le détail en touchant un jour, et ce qu’un prix conseillé te ferait gagner. Boutons plus grands sur la carte client.</li>
     <li><b>25 décembre 2026</b> : traduis les noms de tes plats, boissons et menus, en anglais, espagnol, allemand et italien. Dans chaque fiche, ou toute la carte d’un coup dans l’onglet Carte client.</li>
     <li><b>25 décembre 2026</b> : ta carte peut être mise en ligne. Tes clients voient tes vrais plats, toujours à jour, avec un QR code qui ne change plus. Il faut un code d’activation (onglet Carte client).</li>
@@ -1487,10 +1488,16 @@
     var rr = ratio(r), over = rr > cible(r);
     return h + '<div class="meta"><span>Coût matière <span class="num">' + defile(cout(r), "eur") + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + defile(rr, "pct") + '</span><span>Prix minimum pour tenir ' + nb(cible(r) * 100) + ' % : <span class="num">' + defile(conseille(r), "eur") + "</span></span></div>";
   }
+  // Rappel sous le titre : les chiffres restent visibles pendant qu'on tape, même en haut de la fiche
+  function teteCalc() {
+    var r = draft, rr = ratio(r);
+    if (r.prep) return 'Coût total <b>' + defile(cout(r), "eur") + "</b>";
+    return 'Coût matière <b>' + defile(cout(r), "eur") + '</b><span class="pill ' + (rr > cible(r) ? "bad" : "ok") + '">' + defile(rr, "pct") + "</span>";
+  }
   // Un chiffre change : seuls les résultats se mettent à jour, le champ suivant garde la main
   function majFiche() {
     draft.lignes.forEach(function (l, i) { var g = ing(l.ing), el = document.getElementById("d-" + i); if (g && el) el.innerHTML = ligneDetail(l, g); });
-    var live = document.getElementById("live"); if (live) accorde(live, enHtml(resultat()));
+    var live = document.getElementById("live"); if (live) { accorde(live, enHtml(resultat())); accorde(document.getElementById("tete-calc"), enHtml(teteCalc())); }
     var sb = sheetRoot.querySelector('[data-act="save"]'); if (sb) sb.disabled = !pret();
   }
   function renderSheet() {
@@ -1501,7 +1508,7 @@
     var tri = function (a, b) { return a.nom.localeCompare(b.nom, "fr"); };
     var opts = state.ingredients.slice().sort(tri), maison = state.preparations.filter(function (p) { return !r.prep || !depend(p.id, r.id); }).sort(tri);
     var h = '<div class="sheet-bg" data-act="sheet-bg"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">';
-    h += '<div class="sheet-head"><h2 id="sheet-title">' + (r.prep ? (r._new ? "Nouvelle préparation" : "Préparation maison") : boisson(r) ? (r._new ? "Nouvelle boisson" : "Fiche boisson") : r._new ? "Nouvelle recette" : "Fiche recette") + '</h2><button class="icon-btn" data-act="close" aria-label="Fermer">×</button></div>';
+    h += '<div class="sheet-head"><div><h2 id="sheet-title">' + (r.prep ? (r._new ? "Nouvelle préparation" : "Préparation maison") : boisson(r) ? (r._new ? "Nouvelle boisson" : "Fiche boisson") : r._new ? "Nouvelle recette" : "Fiche recette") + '</h2><p class="tete-calc" id="tete-calc">' + teteCalc() + '</p></div><button class="icon-btn" data-act="close" aria-label="Fermer">×</button></div>';
     if (r.statut === "a_verifier") h += '<div class="alert" style="background:var(--warn-soft);color:var(--warn)"><b>Pré-remplie depuis la photo : vérifie les ingrédients et les quantités.</b></div>';
     if (r.prep) {
       var bloque = usages(r.id).length > 0;
