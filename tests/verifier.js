@@ -88,7 +88,7 @@ function controlerTri() {
     await p.locator('.sheet [data-act="save"]').click();
     ok("nom changé : demande quoi faire des traductions", /Mushroom/.test(await p.innerText("#trad-perimee")));
     await p.locator("#trad-perimee button").last().click(); await feuille.waitFor({ state: "detached" });
-    await carte.click(); await p.fill("#tr-nomen", "Checked dish"); await p.fill("#tr-nomes", " Plato revisado "); await p.locator('.sheet [data-act="save"]').click(); await feuille.waitFor({ state: "detached" });
+    await carte.click(); await p.click("#trad-nom > summary"); await p.fill("#tr-nomen", "Checked dish"); await p.fill("#tr-nomes", " Plato revisado "); await p.locator('.sheet [data-act="save"]').click(); await feuille.waitFor({ state: "detached" });
     var trad = function (l) { return p.evaluate(function (l) { var c = CC.lireCarte(), d = document.createElement("div"); d.innerHTML = CC.carteHTML(c, l, []); return d.innerText || d.textContent; }, l); };
     ok("traductions de la fiche sur la carte, français si vide", /Checked dish/.test(await trad("en")) && /Plato revisado/.test(await trad("es")) && /Plat du contrôle/.test(await trad("de")));
     await p.click("#tab-carte"); await p.click("#trad-details summary"); await p.click('[data-act="trad-l"][data-l="es"]'); await p.fill("#tl-0", "Plato <b>dos</b>");

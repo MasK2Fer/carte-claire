@@ -20,8 +20,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <title>Carte Claire · Restaurateur</title>
-<link rel="stylesheet" href="style.css?v=22">
-<link rel="stylesheet" href="pro.css?v=22" media="screen">
+<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="pro.css?v=23" media="screen">
 </head>
 <body class="locked app pro">
 <div class="gate" id="gate">
@@ -52,6 +52,7 @@
   <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur. Si tu mets ta carte en ligne, seul ce que voient tes clients est envoyé : plats, prix, allergènes et style.</p>
   <p class="intro"><a href="mentions.html">Mentions légales et données</a></p>
   <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
+    <li><b>30 décembre 2026</b> : écrans plus clairs. Dans Marges, les prix à revoir passent en premier et ouvrent la fiche. Les traductions et les réglages secondaires sont repliés. « Commencer avec ma carte » est maintenant dans Recettes, en bas de page.</li>
     <li><b>30 décembre 2026</b> : dans une fiche, les chiffres défilent quand tu changes un prix ou une quantité, et restent visibles en haut. Dans Service, range tes fiches comme ton ticket en les faisant glisser.</li>
     <li><b>26 décembre 2026</b> : calendrier du mois dans l’onglet Service, Résultats. Ce qu’il te reste chaque jour, le détail en touchant un jour, et ce qu’un prix conseillé te ferait gagner. Boutons plus grands sur la carte client.</li>
     <li><b>25 décembre 2026</b> : traduis les noms de tes plats, boissons et menus, en anglais, espagnol, allemand et italien. Dans chaque fiche, ou toute la carte d’un coup dans l’onglet Carte client.</li>
@@ -84,10 +85,10 @@
 <div id="toast-root"></div>
 <button id="maj" class="maj no-print" type="button" hidden><span>Nouvelle version prête</span><b>Mettre à jour</b></button>
 
-<script src="qrcode.min.js?v=22"></script>
-<script src="commun.js?v=22"></script>
-<script src="enligne.js?v=22"></script>
-<script src="chiffres.js?v=22" id="js-chiffres"></script>
+<script src="qrcode.min.js?v=23"></script>
+<script src="commun.js?v=23"></script>
+<script src="enligne.js?v=23"></script>
+<script src="chiffres.js?v=23" id="js-chiffres"></script>
 <script>
 (function () {
   "use strict";
@@ -351,7 +352,7 @@
   }
   function touch() { state.maj = new Date().toISOString().slice(0, 10); if (!state.modifie) state.modifie = Date.now(); save(); }
   function nb(n, d) { return n.toLocaleString("fr-FR", { maximumFractionDigits: d == null ? 2 : d }); }
-  function qte(q, u) { return bigUnit(u) ? (q >= 1 ? nb(q) + " " + u : nb(q * 1000, 0) + " " + smallUnit(u)) : nb(q) + " " + u; }
+  function qte(q, u) { return bigUnit(u) ? (q >= 1 ? nb(q) + " " + u : nb(q * 1000, 0) + " " + smallUnit(u)) : nb(q) + " " + u + (q >= 2 ? "s" : ""); }
   function frDate(iso) { var p = iso.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
 
   // ---------- Animations ----------
@@ -540,7 +541,7 @@
       h += '<div class="rc" data-id="' + esc(r.id) + '"><button class="card recipe" data-act="edit" data-id="' + esc(r.id) + '">' +
         '<div class="recipe-head"><h3>' + esc(r.nom) + '</h3><span class="price">' + eur(r.prix) + "</span></div>" +
         '<div class="chips">' + (r.statut === "a_verifier" ? '<span class="chip check">À vérifier</span>' : "") + chipsFor(r) + "</div>" +
-        '<div class="meta">' + (mot ? "" : "<span>TVA " + nb(taux(r) * 100) + " %</span>") + '<span>Coût ' + (mot ? "portion " : "") + '<span class="num">' + eur(cout(r)) + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + pct(rr) + "</span></div></button>" +
+        '<div class="meta">' + (mot ? "" : "<span>TVA " + nb(taux(r) * 100) + " %</span>") + '<span>Coût matière <span class="num">' + eur(cout(r)) + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + pct(rr) + (over ? ", visé " + nb(cible(r) * 100) + " %" : "") + "</span></div></button>" +
         moreBtn(r.nom) + (arriveId === r.id ? skeleton() : "") + "</div>";
     });
     return h;
@@ -551,23 +552,21 @@
     var h = '<div class="list-head"><h2>Fiches recettes</h2>' + combien(l.length, "plat") + vSearch("Un plat ou un ingrédient") + "</div>";
     h += '<div class="row"><button class="btn primary" data-act="new">+ Nouvelle recette</button>' +
          photoButton("carte", "import-photo", "Importer une photo") + "</div>";
-    h += '<p class="small muted">Import photo simulé dans cette maquette : il ajoute une recette à vérifier. La vraie version lira ta carte.</p>';
+    h += '<p class="small muted">Import photo simulé dans cette maquette.</p>';
     h += '<p id="no-match" class="muted" hidden>Aucune recette ne correspond à cette recherche.</p>';
     h += '<div class="list">' + (loading && loading.kind === "carte" ? skeleton() : "") + vFiches(l, "Fiche");
-    return h + "</div>" + vCompte() + vSauvegarde() + vInstaller();
+    return h + "</div>" + vCompte() + vSauvegarde() + vInstaller() + vDonnees();
   }
   function vBoissons() {
     var l = state.recettes.filter(boisson);
     var h = '<div class="list-head"><h2>Boissons</h2>' + combien(l.length, "fiche") + vSearch("Une boisson") + "</div>";
     h += '<div class="row"><button class="btn primary" data-act="new-boisson">+ Nouvelle boisson</button></div>';
-    h += '<p class="small muted">Vins au verre, cocktails, softs, cafés. L\'alcool est compté avec sa propre TVA (' + nb(state.tvaN) + " %).</p>";
     h += '<p id="no-match" class="muted" hidden>Aucune boisson ne correspond à cette recherche.</p>';
     return h + (l.length ? '<div class="list">' + vFiches(l, "") + "</div>" : '<div class="card"><p>Pas encore de boisson. Commence par ton vin au verre le plus vendu.</p></div>');
   }
   function vMenus() {
     var h = '<div class="list-head"><h2>Menus</h2>' + combien(state.menus.length, "menu") + vSearch("Un menu ou un plat") + "</div>";
     h += '<div class="row"><button class="btn primary" data-act="new-menu">+ Nouveau menu</button></div>';
-    h += '<p class="small muted">Formule du midi, menu à choix, accord mets et vin : tu composes avec tes plats et tes boissons, le coût suit.</p>';
     h += '<p id="no-match" class="muted" hidden>Aucun menu ne correspond à cette recherche.</p>';
     if (!state.menus.length) return h + '<div class="card"><p>Pas encore de menu. Crée d\'abord tes plats, puis assemble-les ici.</p></div>';
     h += '<div class="list">';
@@ -575,14 +574,14 @@
       var t = calcMenu(m);
       h += '<div class="rc" data-id="' + esc(m.id) + '"><button class="card recipe" data-act="edit" data-id="' + esc(m.id) + '"><div class="recipe-head"><h3>' + esc(m.nom) + '</h3><span class="price">' + eur(m.prix) + '</span></div><div class="menu-etapes">';
       m.etapes.forEach(function (e) { h += "<span><b>" + esc(CC.ETAPES[e.type].fr) + "</b> " + esc(choixDe(e).map(function (x) { return x.nom; }).join(" ou ")) + "</span>"; });
-      h += '</div><div class="meta"><span>Coût moyen <span class="num">' + eur(t.moy) + '</span></span><span class="pill ' + (t.r > state.cible / 100 ? "bad" : "ok") + '">' + pct(t.r) + "</span></div></button>" + moreBtn(m.nom) + "</div>";
+      h += '</div><div class="meta"><span>Coût moyen <span class="num">' + eur(t.moy) + '</span></span><span class="pill ' + (t.r > state.cible / 100 ? "bad" : "ok") + '">' + pct(t.r) + (t.r > state.cible / 100 ? ", visé " + nb(state.cible) + " %" : "") + "</span></div></button>" + moreBtn(m.nom) + "</div>";
     });
     return h + "</div>";
   }
   function vPrepas() {
     var h = '<div class="list-head"><h2>Préparations</h2><span class="muted small">' + state.preparations.length + (state.preparations.length > 1 ? " fiches" : " fiche") + "</span>" + vSearch("Une préparation") + "</div>";
     h += '<div class="row"><button class="btn primary" data-act="new-prep">+ Nouvelle préparation</button></div>';
-    h += '<p class="small muted">Sauces, fonds, pâtes, garnitures : tu saisis la fiche une fois, puis tu l\'ajoutes à tes plats comme un ingrédient. Son coût, ses allergènes et ses traces suivent partout.</p>';
+    h += '<p class="small muted">Tes sauces, fonds et pâtes, à ajouter à tes plats comme un ingrédient.</p>';
     h += '<p id="no-match" class="muted" hidden>Aucune préparation ne correspond à cette recherche.</p>';
     if (!state.preparations.length) return h + '<div class="card"><p>Pas encore de préparation. Commence par la sauce ou le fond que tu utilises le plus.</p></div>';
     h += '<div class="list">';
@@ -599,7 +598,7 @@
     var l = state.ingredients.slice().sort(function (a, b) { return a.nom.localeCompare(b.nom, "fr"); });
     var h = '<div class="list-head"><h2>Ingrédients</h2><span class="muted small">' + l.length + "</span>" + vSearch("Un ingrédient") + "</div>";
     h += '<div class="row"><button class="btn primary" data-act="new-ing">+ Nouvel ingrédient</button></div>';
-    h += '<p class="small muted">Prix et pertes d\'exemple au départ : touche un ingrédient pour mettre les tiens. Tous les plats se recalculent.</p>';
+    h += '<p class="small muted">Prix et pertes d\'exemple : touche un ingrédient pour mettre les tiens.</p>';
     h += '<p id="no-match" class="muted" hidden>Aucun ingrédient ne correspond à cette recherche.</p><div class="list">';
     l.forEach(function (g) {
       h += '<div class="rc" data-id="' + esc(g.id) + '"><button class="card recipe" data-act="edit-ing" data-id="' + esc(g.id) + '"><div class="recipe-head"><h3>' + esc(g.nom) + '</h3><span class="price">' + eur(g.prix) + " / " + esc(g.unite) + "</span></div>" +
@@ -623,6 +622,15 @@
     h += cpt ? '<p class="small muted">Ton compte garde déjà tes fiches. Ce fichier est une copie en plus, à toi.</p>' : '<p class="small muted">Tes fiches ne sont que dans ce navigateur. Sur iPhone, Safari peut les effacer après 7 jours sans visite : garde un fichier dans Fichiers ou envoie-le-toi par mail.</p>';
     h += '<div class="row"><button class="btn" data-act="sauver">Sauvegarder mes fiches</button><label class="btn" for="restaurer">Restaurer un fichier</label><input id="restaurer" type="file" accept=".json,application/json" hidden></div>';
     h += '<p class="small muted">' + (state.sauve ? "Dernière sauvegarde : " + new Date(state.sauve).toLocaleDateString("fr-FR") + "." : "Aucune sauvegarde pour l'instant.") + "</p></div>";
+    return h;
+  }
+  function vDonnees() {
+    var h = '<div class="card"><p class="label">Repartir de zéro</p>';
+    if (viderTout) h += '<div class="confirm"><b>Retirer tous les plats, boissons, menus, préparations et ventes ?</b><span class="small">Tes ingrédients et tes réglages restent. Sauvegarde d\'abord si tu as saisi des fiches à garder.</span><div class="row"><button class="btn danger" data-act="vide-yes">Oui, partir de zéro</button><button class="btn" data-act="vide-no">Annuler</button></div></div>';
+    else h += '<button class="btn" data-act="vide">Commencer avec ma carte</button><p class="small muted">Retire les plats d\'exemple pour ne garder que les tiens.</p>';
+    if (!confirmReset) h += '<button class="btn danger" data-act="reset">Revenir aux données d\'exemple</button>';
+    else h += '<div class="confirm"><b>Effacer tes saisies et revenir à l\'exemple ?</b><div class="row"><button class="btn danger" data-act="reset-yes">Oui, effacer</button><button class="btn" data-act="reset-no">Garder mes saisies</button></div></div>';
+    h += "</div>";
     return h;
   }
   // ---------- Installation sur l'écran d'accueil et utilisation sans réseau ----------
@@ -726,7 +734,8 @@
   function vAllergenes() {
     var h = '<div class="row" style="justify-content:space-between;align-items:baseline"><h2>Tableau des allergènes</h2><span class="muted small">Mis à jour le <span class="num">' + frDate(state.maj) + "</span></span></div>";
     h += '<p class="print-only"><b>' + esc(state.resto) + '</b></p>';
-    h += '<p class="small muted no-print">Document écrit à tenir à disposition des clients pour les 14 allergènes à déclaration obligatoire. Il se met à jour tout seul quand une recette change.</p>';
+    h += '<p class="small muted no-print">À tenir à disposition des clients. Il suit tes recettes : vérifie tes fiches avant d\'imprimer.</p>';
+    h += '<div class="row no-print"><button class="btn primary" data-act="print">Imprimer le tableau</button></div>';
     h += '<div class="legend"><span><span class="mark c" aria-hidden="true">●</span> Contient</span><span><span class="mark t" aria-hidden="true">!</span> Traces possibles</span></div>';
     h += '<div class="table-scroll" tabindex="0" role="region" aria-label="Tableau des allergènes, à faire défiler"><table class="matrix"><thead><tr><th class="dish" scope="col">Plat</th>';
     ALLERGENES.forEach(function (a) { h += '<th scope="col" title="' + esc(a.long || a.fr) + '">' + ico(a.c) + esc(a.fr) + "</th>"; });
@@ -742,8 +751,7 @@
     });
     h += "</tbody></table></div>";
     h += '<p class="print-only"><b>Signalez votre allergie au personnel avant de commander.</b></p>';
-    h += '<div class="row no-print"><button class="btn primary" data-act="print">Imprimer le tableau des allergènes</button></div>';
-    h += '<p class="small muted no-print">Une page A4 en paysage, avec le nom du restaurant et la date de mise à jour. Sur iPhone, l\'écran d\'impression permet aussi de l\'enregistrer en PDF. Vérifie tes fiches avant d\'imprimer.</p>';
+    h += '<p class="small muted no-print">Sur iPhone, l\'écran d\'impression permet aussi d\'enregistrer en PDF.</p>';
     h += '<p class="small muted">Pictogrammes : <a href="https://github.com/menuella/food-safety" target="_blank" rel="noopener">menuella/food-safety</a> (licence MIT).</p>';
     return h;
   }
@@ -789,6 +797,8 @@
     return '<div class="pastilles" role="group" aria-label="' + titre + '">' + liste.map(function (c) { return '<button class="pastille" id="pa-' + champ + "-" + c[0].slice(1) + '" data-act="st" data-k="' + champ + '" data-v="' + c[0] + '" aria-pressed="' + (c[0] === val) + '" aria-label="' + c[1] + '" title="' + c[1] + '" style="background:' + c[0] + '"></button>'; }).join("") +
       '<label class="pastille' + (libre ? " choisie" : "") + '" title="Une autre couleur"><input type="color" id="st-' + champ + '" data-style="' + champ + '" value="' + val + '" aria-label="' + titre + ' : une autre couleur"></label></div>';
   }
+  var plusStyle = false;
+  document.addEventListener("toggle", function (e) { if (e.target.id === "plus-style") plusStyle = e.target.open; }, true);
   function vStyle() {
     var t = theme(), f = t || DEPART, ic = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 3.5 2.5L16 12l4.5 4"/></svg>';
     var bloc = function (titre, corps) { return '<div class="reglage"><h3>' + titre + "</h3>" + corps + "</div>"; };
@@ -798,10 +808,12 @@
     h += bloc("Ou choisis une ambiance", '<div class="ambiances" role="group" aria-label="Ambiances">' + AMBIANCES.map(function (a) {
       return '<button class="ambiance" id="amb-' + a.id + '" data-act="ambiance" data-id="' + a.id + '" aria-pressed="' + memeAmbiance(a, t) + '"><span class="apercu" style="background:' + a.fond + ";color:" + a.accent + ";font-family:" + esc(CC.POLICES[a.police].css) + '" aria-hidden="true">Aa<i></i></span>' + esc(a.nom) + "</button>"; }).join("") + "</div>");
     h += bloc("Couleur principale", pastilles("accent", ACCENTS, f.accent, "Couleur principale"));
+    h += '<details id="plus-style"' + (plusStyle ? " open" : "") + '><summary>Fond, police et présentation</summary><div class="plus-style">';
     h += bloc("Fond", pastilles("fond", FONDS, f.fond, "Fond") + '<p class="small muted">Textes et alertes d\'allergènes s\'ajustent tout seuls pour rester lisibles.</p>');
     h += bloc("Police", '<div class="polices" role="group" aria-label="Police">' + Object.keys(CC.POLICES).map(function (k) { return '<button class="police" id="po-' + k + '" data-act="st" data-k="police" data-v="' + k + '" aria-pressed="' + (k === f.police) + '" style="font-family:' + esc(CC.POLICES[k].css) + '">' + esc(CC.POLICES[k].nom) + "</button>"; }).join("") + "</div>");
     h += '<div class="choix-grille">' + Object.keys(CC.CHOIX).map(function (k) { var c = CC.CHOIX[k], v = Object.keys(c.v);
       return bloc(c.titre, '<div class="seg ' + (v.length === 3 ? "trois" : "deux") + '" role="group" aria-label="' + c.titre + '">' + v.map(function (x) { return '<button id="ch-' + k + "-" + x + '" data-act="st" data-k="' + k + '" data-v="' + x + '" aria-pressed="' + (x === f[k]) + '">' + c.v[x] + "</button>"; }).join("") + "</div>"); }).join("") + "</div>";
+    h += "</div></details>";
     h += '<div class="reglage"><h3><label for="st-phrase">Phrase d\'accueil</label></h3><input type="text" id="st-phrase" data-style="phrase" maxlength="60" value="' + esc(f.phrase) + '" placeholder="Ex. Cuisine de saison, face à la mer"></div>';
     h += '<div class="row"><button class="btn" data-act="st-defaut">Tout remettre comme au début</button></div>';
     return h + "</div>";
@@ -924,7 +936,7 @@
     var ex = SAMPLE().recettes, noms = function (l) { return l.slice(0, 3).map(function (r) { return "« " + (r.nom || "sans nom") + " »"; }).join(", ") + (l.length > 3 ? "…" : ""); };
     if (!plain(state.resto).trim() || state.resto === CC.EXEMPLE.resto) return "Donne d'abord le nom de ton restaurant, tout en haut de la page.";
     var l = state.recettes.filter(function (r) { return !boisson(r) && ex.some(function (x) { return x.id === r.id && x.nom === r.nom; }); });
-    if (l.length) return "Il reste des plats d'exemple : " + noms(l) + ". Retire-les dans Marges, « Commencer avec ma carte ».";
+    if (l.length) return "Il reste des plats d'exemple : " + noms(l) + ". Retire-les dans Recettes, « Commencer avec ma carte », en bas de page.";
     if (!state.recettes.length) return "Ajoute d'abord tes plats.";
     l = state.recettes.filter(function (r) { return r.statut === "a_verifier"; });
     if (l.length) return "À vérifier avant la mise en ligne : " + noms(l) + ".";
@@ -1001,10 +1013,10 @@
   }
   function vCarte() {
     var lang = state.lang || "fr";
-    var h = '<h2>Carte client</h2><p class="small muted">À toi de jouer : chaque réglage change la carte tout de suite. Le client ne voit ni recettes, ni coûts, ni marges.</p>';
+    var h = '<h2>Carte client</h2><p class="small muted">Le client ne voit ni recettes, ni coûts, ni marges.</p>';
     h += '<div class="atelier"><div class="apercu-zone' + (apercuGrand ? " grand" : "") + '"><div class="apercu-cadre" tabindex="0" role="region" aria-label="Aperçu de la carte client"><div class="phone" id="apercu" lang="' + lang + '">' + CC.carteHTML(snapshot(), lang, clientSel) + '</div></div><div class="barre"><button class="lien-btn" id="st-annuler" data-act="st-annuler"' + (avant.length ? "" : " disabled") + '>Annuler le dernier réglage</button><button class="lien-btn" data-act="grand" aria-expanded="' + apercuGrand + '">' + (apercuGrand ? "Réduire" : "Voir en entier") + "</button></div></div>";
     h += vStyle() + "</div>" + vTrad() + vEnLigne();
-    h += '<div class="card"><p class="label">' + (el && CC.enLigne.actif ? "Le QR code à poser sur les tables" : "QR code de démonstration") + '</p><div class="qr-carte"><div class="qr-box"><div id="qr" role="img" aria-label="QR code de la carte client"></div></div><div>' + (el && CC.enLigne.actif ? '<p class="small muted">Imprime-le une seule fois : il montre toujours ta carte à jour.</p>' : '<p class="small el-souci">Ne le pose pas encore sur tes tables : un autre téléphone y voit les plats d\'exemple, pas les tiens.</p>') + '<div class="row"><a class="btn" href="' + (el && CC.enLigne.actif ? "carte.html?c=" + el.id : "carte.html") + '">Ouvrir la carte</a><button class="btn" data-act="lien">Copier le lien</button></div></div></div></div>';
+    h += '<div class="card"><p class="label">' + (el && CC.enLigne.actif ? "Le QR code à poser sur les tables" : "QR code de démonstration") + '</p><div class="qr-carte"><div class="qr-box"><div id="qr" role="img" aria-label="QR code de la carte client"></div></div><div>' + (el && CC.enLigne.actif ? '<p class="small muted">Imprime-le une seule fois : il montre toujours ta carte à jour.</p>' : '<p class="small el-souci">Ne le pose pas encore sur tes tables : un autre téléphone y voit les plats d\'exemple, pas les tiens.</p>') + '<div class="row"><a class="btn' + (el || empeche() || !CC.enLigne.actif ? " primary" : "") + '" href="' + (el && CC.enLigne.actif ? "carte.html?c=" + el.id : "carte.html") + '">Ouvrir la carte</a><button class="btn" data-act="lien">Copier le lien</button></div></div></div></div>';
     return h;
   }
 
@@ -1183,7 +1195,7 @@
     if (!l.length) return '<div class="card"><p>Crée d\'abord tes plats dans Recettes, puis reviens saisir tes ventes ici.</p></div>';
     var h = '<div class="grid2 serre"><div class="field"><label class="label" for="v-date">Jour</label><input id="v-date" type="date" max="' + iso(new Date()) + '" value="' + quand.date + '"></div><div class="field"><span class="label" id="v-serv">Service</span><div class="seg deux" role="group" aria-labelledby="v-serv">';
     Object.keys(SERVICES).forEach(function (k) { h += '<button id="vs-' + k + '" data-act="v-service" data-k="' + k + '" aria-pressed="' + (k === quand.service) + '">' + SERVICES[k] + "</button>"; });
-    h += '</div></div></div><p class="small muted">Recopie les quantités de ton ticket de caisse : « Suivant » sur le clavier passe à la ligne d\'après. Tout s\'enregistre au fur et à mesure.</p>';
+    h += '</div></div></div><p class="small muted">Recopie les quantités de ton ticket de caisse. Tout s\'enregistre au fur et à mesure.</p>';
     h += vReport();
     h += '<div class="row"><button class="btn" data-act="v-rang">' + (state.ordre.length ? "Changer l'ordre" : "Ranger comme mon ticket") + "</button></div>";
     h += '<div class="list ventes">';
@@ -1227,7 +1239,7 @@
     if (!l.length) return '<div class="card"><p>Crée d\'abord tes plats dans Recettes, puis reviens ici pour le service.</p></div>';
     return d.lance ? vServir(l) : vPreparer(l, d);
   }
-  function etatPrep(id) { var n = reste(id); return n === 0 ? "Épuisé" : n == null ? "Non compté" : "Portions prêtes"; }
+  function etatPrep(id) { var n = reste(id); return n === 0 ? "Épuisé" : ""; }
   function vPreparer(l, d) {
     var h = '<div class="tete-direct"><div><h3>Combien de portions prêtes ?</h3><p class="small muted">Remplis seulement les plats à surveiller. Laisse vide pour les autres.</p></div></div>';
     var hier = Object.keys(d.hier || {}).filter(function (k) { return parId(state.recettes, k); });
@@ -1457,18 +1469,17 @@
     var moy = plats.length ? plats.reduce(function (s, r) { return s + ratio(r); }, 0) / plats.length : 0, n = over.length + overM.length;
     var champ = function (id, label, v) { return '<div class="field"><label class="label" for="' + id + '">' + label + '</label><input id="' + id + '" class="num" type="number" inputmode="decimal" min="0" max="80" step="any" value="' + v + '"></div>'; };
     var h = '<h2>Coût matière et marges</h2>';
-    h += '<p class="summary-line">' + plats.length + " plats · coût matière moyen <b>" + defile(moy, "pct") + "</b></p>";
-    h += '<div class="grid2 serre">' + champ("cible", "Visé, plats et menus (%)", state.cible) + champ("cibleB", "Visé, boissons (%)", state.cibleB) + "</div>";
-    h += '<details id="tva-details"' + (tvaOuvert ? " open" : "") + '><summary>TVA : ' + nb(state.tvaR) + " % sur place, " + nb(state.tvaN) + ' % sur l\'alcool</summary><div class="grid2 serre">' + champ("tvaR", "Plats et softs (%)", state.tvaR) + champ("tvaN", "Alcool (%)", state.tvaN) + '</div><p class="small muted">Taux de la consommation sur place au 24/12/2026. S\'ils changent, modifie-les ici : tout se recalcule. À confirmer avec ton comptable.</p></details>';
+    h += '<p class="summary-line">Coût matière moyen <b>' + defile(moy, "pct") + "</b>, visé " + nb(state.cible) + " %</p>";
     if (n) {
-      var ligne = function (nom, x, mini, prix) { return '<span class="small">' + esc(nom) + " : " + pct(x) + ". Prix minimum conseillé : <span class=\"num\">" + defile(mini, "eur") + "</span> au lieu de " + eur(prix) + ".</span>"; };
-      h += '<div class="alert" role="alert"><b>' + n + (n > 1 ? " fiches dépassent" : " fiche dépasse") + " le coût matière visé</b>";
-      over.forEach(function (r) { h += ligne(r.nom, ratio(r), conseille(r), r.prix); });
-      overM.forEach(function (x) { h += ligne(x.m.nom, x.t.r, x.t.conseille, x.m.prix); });
+      var ligne = function (id, nom, x, mini, prix) { return '<button class="depasse" data-act="edit" data-id="' + esc(id) + '"><span>' + esc(nom) + '</span><span class="num">' + pct(x) + '</span><span class="small">' + eur(prix) + " aujourd'hui, <b>" + defile(mini, "eur") + "</b> conseillé</span></button>"; };
+      h += '<div class="alert"><b role="status">' + n + " prix à revoir" + "</b>";
+      over.forEach(function (r) { h += ligne(r.id, r.nom, ratio(r), conseille(r), r.prix); });
+      overM.forEach(function (x) { h += ligne(x.m.id, x.m.nom, x.t.r, x.t.conseille, x.m.prix); });
       h += "</div>";
     } else {
       h += '<div class="alert okay"><b>Tout est sous le coût matière visé.</b></div>';
     }
+    h += '<details id="tva-details"' + (tvaOuvert ? " open" : "") + '><summary>Régler mes objectifs et la TVA</summary><div class="grid2 serre">' + champ("cible", "Visé, plats et menus (%)", state.cible) + champ("cibleB", "Visé, boissons (%)", state.cibleB) + champ("tvaR", "TVA plats et softs (%)", state.tvaR) + champ("tvaN", "TVA alcool (%)", state.tvaN) + '</div><p class="small muted">Taux de la consommation sur place au 24/12/2026. S\'ils changent, modifie-les ici : tout se recalcule. À confirmer avec ton comptable.</p></details>';
     // Échelle commune : 60 %, ou plus si une fiche dépasse, pour que deux barres pleines ne cachent pas un écart
     var ech = Math.min(1, rs.map(ratio).concat(menus.map(function (x) { return x.t.r; })).reduce(function (a, b) { return Math.max(a, b || 0); }, 0.6));
     var barre = function (nom, c, x, but) {
@@ -1478,7 +1489,7 @@
     var bloc = function (titre, lignes, note) { return lignes ? '<div class="card"><p class="label">' + titre + "</p>" + lignes + '<p class="small muted">' + note + "</p></div>" : ""; };
     h += bloc("Plat par plat", plats.map(function (r) { return barre(r.nom, cout(r), ratio(r), cible(r)); }).join(""), "Le trait noir marque le coût matière visé.");
     h += bloc("Menus", menus.map(function (x) { return barre(x.m.nom, x.t.moy, x.t.r, state.cible / 100); }).join(""), "Coût moyen, si chaque choix se vend autant.");
-    h += bloc("Boissons", verres.map(function (r) { return barre(r.nom, cout(r), ratio(r), cible(r)); }).join(""), "Le trait noir marque le coût visé pour les boissons.");
+    h += bloc("Boissons", verres.map(function (r) { return barre(r.nom, cout(r), ratio(r), cible(r)); }).join(""), "Coût visé : " + nb(state.cibleB) + " %.");
 
     h += '<div class="card"><div class="row" style="justify-content:space-between"><p class="label">Prix des ingrédients utilisés</p>' +
          photoButton("facture", "invoice-photo", "Photo de facture") + "</div>";
@@ -1499,12 +1510,6 @@
     });
     h += "</tbody></table></div></details><p class=\"small muted\">Prix d'exemple, à remplacer par les vrais prix fournisseurs. La photo de facture est simulée dans cette maquette.</p></div>";
 
-    h += '<div class="card"><p class="label">Mes données</p>';
-    if (viderTout) h += '<div class="confirm"><b>Retirer tous les plats, boissons, menus, préparations et ventes ?</b><span class="small">Tes ingrédients et tes réglages restent. Sauvegarde d\'abord si tu as saisi des fiches à garder.</span><div class="row"><button class="btn danger" data-act="vide-yes">Oui, partir de zéro</button><button class="btn" data-act="vide-no">Annuler</button></div></div>';
-    else h += '<button class="btn" data-act="vide">Commencer avec ma carte</button><p class="small muted">Retire les plats d\'exemple pour ne garder que les tiens.</p>';
-    if (!confirmReset) h += '<button class="btn danger" data-act="reset">Revenir aux données d\'exemple</button>';
-    else h += '<div class="confirm"><b>Effacer tes saisies et revenir à l\'exemple ?</b><div class="row"><button class="btn danger" data-act="reset-yes">Oui, effacer</button><button class="btn" data-act="reset-no">Garder mes saisies</button></div></div>';
-    h += "</div>";
     return h;
   }
 
@@ -1525,6 +1530,8 @@
   function champsTrad(o, quoi) {
     return '<div class="grid2">' + champTrad(o, "en", quoi) + champTrad(o, "es", quoi) + '</div><details' + (o.de || o.it ? " open" : "") + '><summary>Allemand et italien</summary><div class="grid2 serre">' + champTrad(o, "de", quoi) + champTrad(o, "it", quoi) + "</div></details>";
   }
+  var nomTrad = false, varTrad = false;
+  document.addEventListener("toggle", function (e) { if (e.target.id === "trad-nom") nomTrad = e.target.open; if (e.target.id === "trad-var") varTrad = e.target.open; }, true);
   function blocTrad(o) { return '<div class="field"><span class="label">Nom traduit sur la carte client</span><p class="small muted">Laisse vide pour garder le français.</p>' + champsTrad(o.noms || {}, "nom") + "</div>"; }
   function saisieTrad(t) { // vrai si le champ était une traduction de la fiche ouverte
     var q = t.dataset && t.dataset.trad; if (!q || q === "liste") return false;
@@ -1566,11 +1573,11 @@
   function openBoisson() { openEditor(null); draft.cat = "boisson"; draft.prix = 5; renderSheet(); }
   function pret() { return !!(draft.nom.trim() && draft.lignes.length && (!draft.prep || draft.rendement > 0)); }
   // Fermer une fiche modifiée demande confirmation : rien ne se perd par un appui à côté
-  var DEPART = new WeakMap(), feuille = document.getElementById("sheet-root"), retour = null;
-  function suivre(o) { if (o && !DEPART.has(o)) DEPART.set(o, JSON.stringify(o)); }
+  var INITIAL = new WeakMap(), feuille = document.getElementById("sheet-root"), retour = null;
+  function suivre(o) { if (o && !INITIAL.has(o)) INITIAL.set(o, JSON.stringify(o)); }
   function quitter(fermer) {
     var o = fi || fm || draft;
-    if (!o || !DEPART.has(o) || DEPART.get(o) === JSON.stringify(o)) { fermer(); return; }
+    if (!o || !INITIAL.has(o) || INITIAL.get(o) === JSON.stringify(o)) { fermer(); return; }
     if (document.getElementById("quitter")) return;
     var d = document.createElement("div"); d.id = "quitter"; d.className = "confirm"; d.setAttribute("role", "alertdialog"); d.setAttribute("aria-label", "Fermer sans enregistrer ?");
     d.innerHTML = '<b>Fermer sans enregistrer ?</b><span class="small">Tes changements sur cette fiche seront perdus.</span><div class="row"><button class="btn" type="button">Continuer</button><button class="btn danger" type="button">Fermer sans enregistrer</button></div>';
@@ -1627,7 +1634,6 @@
     } else {
       h += '<div class="grid2"><div class="field"><label class="label" for="f-nom">' + (boisson(r) ? "Nom de la boisson" : "Nom du plat") + '</label><input id="f-nom" type="text" data-f="nom" value="' + esc(r.nom) + '" placeholder="Ex. ' + (boisson(r) ? "Rosé de Provence, 12 cl" : "Salade de chèvre chaud") + '"></div>' +
            '<div class="field"><label class="label" for="f-prix">Prix TTC (€)</label><input id="f-prix" type="number" min="0" step="0.5" inputmode="decimal" data-f="prix" value="' + r.prix + '"></div></div>';
-      h += blocTrad(r);
       if (!boisson(r)) h += '<div class="field"><label class="label" for="f-fam">Famille</label><select id="f-fam" data-f="fam">' + Object.keys(FAMILLES).map(function (k) { return '<option value="' + k + '"' + (k === (r.fam || "plat") ? " selected" : "") + ">" + FAMILLES[k] + "</option>"; }).join("") + "</select></div>";
       if (boisson(r)) h += '<div class="field"><label class="label" for="f-alcool">TVA</label><select id="f-alcool" data-f="alcool"><option value="0">Sans alcool : ' + nb(state.tvaR) + ' %</option><option value="1"' + (r.alcool ? " selected" : "") + ">Avec alcool : " + nb(state.tvaN) + " %</option></select></div>";
     }
@@ -1654,15 +1660,19 @@
     });
     h += '</div><input type="text" id="f-tracesNote" data-f="tracesNote" value="' + esc(r.tracesNote || "") + '" placeholder="Pourquoi ? Ex. friteuse commune, même plan de travail"></div>';
 
-    if (!r.prep) h += '<div class="field"><span class="label">Variante possible sur demande</span><input type="text" id="f-variante" data-f="variante" value="' + esc(r.variante.fr || "") + '" placeholder="Ex. sans sauce"><details' + (r.variante.en || r.variante.es ? " open" : "") + '><summary>Traduire la variante</summary>' + champsTrad(r.variante, "var") + '</details><div class="check-grid">' + c.map(function (x) { return '<label class="toggle"><input type="checkbox" id="vr-' + x + '" data-act="vretire" value="' + x + '"' + (r.variante.retire.indexOf(x) >= 0 ? " checked" : "") + "><span>Retire : " + esc(A[x].fr) + "</span></label>"; }).join("") + (c.length ? "" : '<span class="small muted">Aucun allergène à retirer.</span>') + "</div></div>";
+    if (!r.prep) h += '<div class="field"><span class="label">Variante possible sur demande</span><input type="text" id="f-variante" data-f="variante" value="' + esc(r.variante.fr || "") + '" placeholder="Ex. sans sauce"><details id="trad-var"' + (varTrad ? " open" : "") + '><summary>Traduire la variante</summary>' + champsTrad(r.variante, "var") + '</details><div class="check-grid">' + c.map(function (x) { return '<label class="toggle"><input type="checkbox" id="vr-' + x + '" data-act="vretire" value="' + x + '"' + (r.variante.retire.indexOf(x) >= 0 ? " checked" : "") + "><span>Retire : " + esc(A[x].fr) + "</span></label>"; }).join("") + (c.length ? "" : '<span class="small muted">Aucun allergène à retirer.</span>') + "</div></div>";
+
+    if (!r.prep) h += '<details id="trad-nom"' + (nomTrad ? " open" : "") + "><summary>Traduire le nom (" + Object.keys(LG_NOMS).filter(function (l) { return (r.noms || {})[l]; }).length + " langues sur 4)</summary>" + blocTrad(r) + "</details>";
 
     h += '<div class="live" id="live">' + resultat() + "</div>";
 
-    h += '<div class="row" style="justify-content:space-between"><button class="btn primary" data-act="save"' + (pret() ? "" : " disabled") + ">Enregistrer la fiche</button>";
+    h += '<div class="row">';
     if (!r._new && r.prep && usages(r.id).length) h += '<span class="small muted">Utilisée dans ' + esc(usages(r.id).join(", ")) + " : retire-la d'abord pour la supprimer.</span>";
     else if (!r._new && menusAvec(r.id).length) h += '<span class="small muted">Dans le menu ' + esc(menusAvec(r.id).join(", ")) + " : retire-la d'abord pour la supprimer.</span>";
     else if (!r._new) h += draftConfirmDelete ? '<span class="row"><button class="btn danger" data-act="del-yes">Oui, supprimer</button><button class="btn" data-act="del-no">Annuler</button></span>' : holdButton("btn danger", 'data-id="' + esc(r.id) + '"');
-    h += "</div></div></div>";
+    h += "</div>";
+    h += '<div class="pied-fiche"><button class="btn primary" data-act="save"' + (pret() ? "" : " disabled") + ">Enregistrer la fiche</button></div>";
+    h += "</div></div>";
     poser(h);
   }
   function poser(h) {
