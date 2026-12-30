@@ -52,6 +52,7 @@
   <p class="intro"><a href="./">Carte Claire</a> : démonstration avec des données d’exemple. Tes saisies restent dans ce navigateur. Si tu mets ta carte en ligne, seul ce que voient tes clients est envoyé : plats, prix, allergènes et style.</p>
   <p class="intro"><a href="mentions.html">Mentions légales et données</a></p>
   <details class="neuf no-print"><summary>Quoi de neuf</summary><ul>
+    <li><b>30 décembre 2026</b> : dans une fiche, les chiffres défilent quand tu changes un prix ou une quantité, et restent visibles en haut. Dans Service, range tes fiches comme ton ticket en les faisant glisser.</li>
     <li><b>26 décembre 2026</b> : calendrier du mois dans l’onglet Service, Résultats. Ce qu’il te reste chaque jour, le détail en touchant un jour, et ce qu’un prix conseillé te ferait gagner. Boutons plus grands sur la carte client.</li>
     <li><b>25 décembre 2026</b> : traduis les noms de tes plats, boissons et menus, en anglais, espagnol, allemand et italien. Dans chaque fiche, ou toute la carte d’un coup dans l’onglet Carte client.</li>
     <li><b>25 décembre 2026</b> : ta carte peut être mise en ligne. Tes clients voient tes vrais plats, toujours à jour, avec un QR code qui ne change plus. Il faut un code d’activation (onglet Carte client).</li>
@@ -86,6 +87,7 @@
 <script src="qrcode.min.js?v=21"></script>
 <script src="commun.js?v=21"></script>
 <script src="enligne.js?v=21"></script>
+<script src="chiffres.js?v=21" id="js-chiffres"></script>
 <script>
 (function () {
   "use strict";
@@ -262,6 +264,25 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function eur(n) { return n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €"; }
   function pct(n) { return (n * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " %"; }
+  // Un chiffre qui défile quand il change (chiffres.js). Sans ce fichier, le texte s'affiche normalement.
+  function defile(n, t) { return '<chiffre-defile data-n="' + n + '" data-t="' + t + '">' + (t === "pct" ? pct(n) : eur(n)) + "</chiffre-defile>"; }
+  // Met à jour l'affichage en gardant les éléments en place : c'est ce qui permet aux chiffres de défiler
+  function accorde(vieux, neuf) {
+    var a = Array.prototype.slice.call(vieux.childNodes), b = Array.prototype.slice.call(neuf.childNodes);
+    for (var i = 0; i < Math.max(a.length, b.length); i++) {
+      var x = a[i], y = b[i];
+      if (!y) { x.remove(); continue; }
+      if (!x) { vieux.appendChild(y); continue; }
+      if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || x.id !== y.id) { x.replaceWith(y); continue; }
+      if (x.nodeType !== 1) { if (x.data !== y.data) x.data = y.data; continue; }
+      if (x.accorder) { x.dataset.n = y.dataset.n; x.dataset.t = y.dataset.t; x.textContent = y.textContent; x.accorder(); continue; }
+      Array.prototype.slice.call(x.attributes).forEach(function (t) { if (!y.hasAttribute(t.name)) x.removeAttribute(t.name); });
+      Array.prototype.forEach.call(y.attributes, function (t) { if (x.getAttribute(t.name) !== t.value) x.setAttribute(t.name, t.value); });
+      if (x.nodeName === "INPUT" && x.value !== y.value) x.value = y.value;
+      accorde(x, y);
+    }
+  }
+  function enHtml(h) { var t = document.createElement("template"); t.innerHTML = h; return t.content; }
   function parId(liste, id) { for (var i = 0; i < liste.length; i++) if (liste[i].id === id) return liste[i]; return null; }
   function brut(id) { return parId(state.ingredients, id); }
   function prepa(id) { return parId(state.preparations, id); }
@@ -473,6 +494,7 @@
 
   // ---------- Vues ----------
   function render() {
+    if (finGlisser) { finGlisser(); finGlisser = null; }
     document.getElementById("resto").value = state.resto;
     Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) { b.setAttribute("aria-selected", b.dataset.tab === tab ? "true" : "false"); });
     movePill();
@@ -482,7 +504,9 @@
     couleurAppli();
     if (tab === "carte") { var cd = v.querySelector(".apercu-cadre"), ht = cd ? cd.scrollTop : 0; v.innerHTML = vCarte(); CC.habiller(document.getElementById("apercu"), state.theme); drawQR(); v.querySelector(".apercu-cadre").scrollTop = ht; }
     if (tab === "ventes") v.innerHTML = vVentes();
-    if (tab === "marges") v.innerHTML = vMarges();
+    if (tab === "marges") { if (v.dataset.vue === "marges") accorde(v, enHtml(vMarges())); else v.innerHTML = vMarges(); }
+    v.dataset.vue = tab;
+    if (tab === "ventes" && rang && glisse) brancherGlisser();
     garderEcran();
   }
 
@@ -1102,7 +1126,7 @@
   // ---------- Ventes par service ----------
   // Une vente garde le prix et le coût du jour : changer une fiche plus tard ne réécrit pas le passé.
   var FAMILLES = { entree: "Entrée", plat: "Plat", dessert: "Dessert", autre: "Autre (fromage, à partager…)" };
-  var SERVICES = { midi: "Midi", soir: "Soir" }, vue = "direct", periode = "mois", mois = null, jour = null, rang = null;
+  var SERVICES = { midi: "Midi", soir: "Soir" }, vue = "direct", periode = "mois", mois = null, jour = null, rang = null, glisse = false, finGlisser = null;
   function iso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function decale(j, n) { var p = j.split("-"); return iso(new Date(+p[0], p[1] - 1, +p[2] + n, 12)); }
   function maintenant() { // avant 5 h du matin, on est encore dans le service de la veille au soir
@@ -1268,9 +1292,29 @@
   }
   function vRang() {
     var l = articles();
+    if (glisse) {
+      var g = '<div class="card"><p class="label">Dans quel ordre est ton ticket ?</p><p class="small muted">Prends une fiche par sa poignée, à droite, et glisse-la à sa place.</p><div class="row"><button class="btn primary" data-act="v-rang-ok">Terminé</button><button class="btn" data-act="v-rang-zero">Tout refaire en touchant</button><button class="btn ghost" data-act="v-rang-non">Annuler</button></div></div><div class="list" id="glisser">';
+      rang.forEach(function (id, i) { var a = parId(l, id); g += '<div class="rang glisse" data-id="' + esc(id) + '" data-nom="' + esc(a.nom) + '"><span class="num">' + (i + 1) + "</span><span>" + esc(a.nom) + '</span><button class="poignee" aria-label="Déplacer ' + esc(a.nom) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg></button></div>'; });
+      return g + "</div>";
+    }
     var h = '<div class="card"><p class="label">Dans quel ordre est ton ticket ?</p><p class="small muted">Prends un ticket de caisse et touche tes fiches une par une, de haut en bas. Celles que tu ne touches pas restent à la fin.</p><div class="row"><button class="btn primary" data-act="v-rang-ok"' + (rang.length ? "" : " disabled") + '>Terminé</button><button class="btn" data-act="v-rang-zero">Recommencer</button><button class="btn ghost" data-act="v-rang-non">Annuler</button></div></div><div class="list">';
     l.forEach(function (a) { var i = rang.indexOf(a.id); h += '<button class="rang" id="vr-' + esc(a.id) + '" data-act="v-touche" data-id="' + esc(a.id) + '" aria-pressed="' + (i >= 0) + '"><span class="num">' + (i < 0 ? "–" : i + 1) + "</span><span>" + esc(a.nom) + "</span></button>"; });
     return h + "</div>";
+  }
+  // Le glisser-déposer se charge à la première ouverture. S'il manque, on revient au classement en touchant.
+  function brancherGlisser() {
+    var liste = document.getElementById("glisser"); if (!liste) return;
+    if (!window.glisserListe) {
+      var sc = document.createElement("script"); sc.src = document.getElementById("js-chiffres").src.replace("chiffres.js", "glisser.js");
+      sc.onload = function () { if (document.getElementById("glisser") === liste) brancherGlisser(); };
+      sc.onerror = function () { sc.remove(); if (document.getElementById("glisser") === liste) { glisse = false; rang = []; render(); } };
+      document.head.appendChild(sc); return;
+    }
+    finGlisser = window.glisserListe(liste, function (ids) {
+      if (!rang || !glisse || document.getElementById("glisser") !== liste) return;
+      rang = ids;
+      liste.querySelectorAll("[data-nom]").forEach(function (e) { var i = ids.indexOf(e.dataset.id); if (i >= 0) e.querySelector(".num").textContent = i + 1; });
+    });
   }
   // Calendrier : ce qu'il reste chaque jour du mois, plus foncé quand la journée a rapporté davantage
   function moisDecale(m, n) { var p = m.split("-"); return iso(new Date(+p[0], +p[1] - 1 + n, 1, 12)).slice(0, 7); }
@@ -1388,9 +1432,9 @@
       var i = document.getElementById("vq-" + b.dataset.id), q = Math.max(0, (parseInt(i.value, 10) || 0) + (act === "v-plus" ? 1 : -1));
       i.value = q || ""; vendre(b.dataset.id, q); document.getElementById("v-bilan").innerHTML = bilanService();
     }
-    if (act === "v-rang") { rang = []; render(); window.scrollTo(0, 0); }
+    if (act === "v-rang") { glisse = state.ordre.length > 0; rang = glisse ? articles().map(function (x) { return x.id; }) : []; render(); window.scrollTo(0, 0); }
     if (act === "v-rang-non") { rang = null; render(); }
-    if (act === "v-rang-zero") { rang = []; render(); }
+    if (act === "v-rang-zero") { glisse = false; rang = []; render(); }
     if (act === "v-touche") { var k = rang.indexOf(b.dataset.id); if (k < 0) rang.push(b.dataset.id); else rang.splice(k, 1); garde(); }
     if (act === "v-rang-ok") { state.ordre = rang.concat(articles().map(function (x) { return x.id; }).filter(function (id) { return rang.indexOf(id) < 0; })); rang = null; touch(); render(); window.scrollTo(0, 0); toast("Ordre enregistré"); }
   }
@@ -1413,11 +1457,11 @@
     var moy = plats.length ? plats.reduce(function (s, r) { return s + ratio(r); }, 0) / plats.length : 0, n = over.length + overM.length;
     var champ = function (id, label, v) { return '<div class="field"><label class="label" for="' + id + '">' + label + '</label><input id="' + id + '" class="num" type="number" inputmode="decimal" min="0" max="80" step="any" value="' + v + '"></div>'; };
     var h = '<h2>Coût matière et marges</h2>';
-    h += '<p class="summary-line">' + plats.length + " plats · coût matière moyen <b>" + pct(moy) + "</b></p>";
+    h += '<p class="summary-line">' + plats.length + " plats · coût matière moyen <b>" + defile(moy, "pct") + "</b></p>";
     h += '<div class="grid2 serre">' + champ("cible", "Visé, plats et menus (%)", state.cible) + champ("cibleB", "Visé, boissons (%)", state.cibleB) + "</div>";
     h += '<details id="tva-details"' + (tvaOuvert ? " open" : "") + '><summary>TVA : ' + nb(state.tvaR) + " % sur place, " + nb(state.tvaN) + ' % sur l\'alcool</summary><div class="grid2 serre">' + champ("tvaR", "Plats et softs (%)", state.tvaR) + champ("tvaN", "Alcool (%)", state.tvaN) + '</div><p class="small muted">Taux de la consommation sur place au 24/12/2026. S\'ils changent, modifie-les ici : tout se recalcule. À confirmer avec ton comptable.</p></details>';
     if (n) {
-      var ligne = function (nom, x, mini, prix) { return '<span class="small">' + esc(nom) + " : " + pct(x) + ". Prix minimum conseillé : <span class=\"num\">" + eur(mini) + "</span> au lieu de " + eur(prix) + ".</span>"; };
+      var ligne = function (nom, x, mini, prix) { return '<span class="small">' + esc(nom) + " : " + pct(x) + ". Prix minimum conseillé : <span class=\"num\">" + defile(mini, "eur") + "</span> au lieu de " + eur(prix) + ".</span>"; };
       h += '<div class="alert" role="alert"><b>' + n + (n > 1 ? " fiches dépassent" : " fiche dépasse") + " le coût matière visé</b>";
       over.forEach(function (r) { h += ligne(r.nom, ratio(r), conseille(r), r.prix); });
       overM.forEach(function (x) { h += ligne(x.m.nom, x.t.r, x.t.conseille, x.m.prix); });
@@ -1548,14 +1592,20 @@
   }
   function resultat() {
     var r = draft, c = contient(r), t = traces(r), h = '<p class="label">Résultat</p><div class="chips">' + chipsFor(r) + "</div>";
-    if (r.prep) return h + '<div class="meta"><span>Coût total <span class="num">' + eur(cout(r)) + '</span></span><span>Soit <span class="num">' + (r.rendement > 0 ? eur(cout(r) / r.rendement) : "–") + "</span> / " + esc(r.unite) + "</span></div>";
+    if (r.prep) return h + '<div class="meta"><span>Coût total <span class="num">' + defile(cout(r), "eur") + '</span></span><span>Soit <span class="num">' + (r.rendement > 0 ? defile(cout(r) / r.rendement, "eur") : "–") + "</span> / " + esc(r.unite) + "</span></div>";
     var rr = ratio(r), over = rr > cible(r);
-    return h + '<div class="meta"><span>Coût matière <span class="num">' + eur(cout(r)) + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + pct(rr) + '</span><span>Prix minimum pour tenir ' + nb(cible(r) * 100) + ' % : <span class="num">' + eur(conseille(r)) + "</span></span></div>";
+    return h + '<div class="meta"><span>Coût matière <span class="num">' + defile(cout(r), "eur") + '</span></span><span class="pill ' + (over ? "bad" : "ok") + '">' + defile(rr, "pct") + '</span><span>Prix minimum pour tenir ' + nb(cible(r) * 100) + ' % : <span class="num">' + defile(conseille(r), "eur") + "</span></span></div>";
+  }
+  // Rappel sous le titre : les chiffres restent visibles pendant qu'on tape, même en haut de la fiche
+  function teteCalc() {
+    var r = draft, rr = ratio(r);
+    if (r.prep) return 'Coût total <b>' + defile(cout(r), "eur") + "</b>";
+    return 'Coût matière <b>' + defile(cout(r), "eur") + '</b><span class="pill ' + (rr > cible(r) ? "bad" : "ok") + '">' + defile(rr, "pct") + "</span>";
   }
   // Un chiffre change : seuls les résultats se mettent à jour, le champ suivant garde la main
   function majFiche() {
     draft.lignes.forEach(function (l, i) { var g = ing(l.ing), el = document.getElementById("d-" + i); if (g && el) el.innerHTML = ligneDetail(l, g); });
-    var live = document.getElementById("live"); if (live) live.innerHTML = resultat();
+    var live = document.getElementById("live"); if (live) { accorde(live, enHtml(resultat())); accorde(document.getElementById("tete-calc"), enHtml(teteCalc())); }
     var sb = sheetRoot.querySelector('[data-act="save"]'); if (sb) sb.disabled = !pret();
   }
   function renderSheet() {
@@ -1566,7 +1616,7 @@
     var tri = function (a, b) { return a.nom.localeCompare(b.nom, "fr"); };
     var opts = state.ingredients.slice().sort(tri), maison = state.preparations.filter(function (p) { return !r.prep || !depend(p.id, r.id); }).sort(tri);
     var h = '<div class="sheet-bg" data-act="sheet-bg"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">';
-    h += '<div class="sheet-head"><h2 id="sheet-title">' + (r.prep ? (r._new ? "Nouvelle préparation" : "Préparation maison") : boisson(r) ? (r._new ? "Nouvelle boisson" : "Fiche boisson") : r._new ? "Nouvelle recette" : "Fiche recette") + '</h2><button class="icon-btn" data-act="close" aria-label="Fermer">×</button></div>';
+    h += '<div class="sheet-head"><div><h2 id="sheet-title">' + (r.prep ? (r._new ? "Nouvelle préparation" : "Préparation maison") : boisson(r) ? (r._new ? "Nouvelle boisson" : "Fiche boisson") : r._new ? "Nouvelle recette" : "Fiche recette") + '</h2><p class="tete-calc" id="tete-calc">' + teteCalc() + '</p></div><button class="icon-btn" data-act="close" aria-label="Fermer">×</button></div>';
     if (r.statut === "a_verifier") h += '<div class="alert" style="background:var(--warn-soft);color:var(--warn)"><b>Pré-remplie depuis la photo : vérifie les ingrédients et les quantités.</b></div>';
     if (r.prep) {
       var bloque = usages(r.id).length > 0;

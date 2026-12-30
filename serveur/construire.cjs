@@ -4,7 +4,7 @@
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const R = path.join(__dirname, ".."), D = path.join(R, "dist-site"), adresse = (process.argv[2] || "").replace(/\/$/, "");
 const PAGES = ["index.html", "pro.html", "carte.html", "mentions.html", "gestion.html"];
-const PUBLIC = PAGES.concat("base.css", "commun.js", "enligne.js", "gestion.js", "fonts.css", "pro.css", "style.css", "tokens.css", "sw.js", "manifest.webmanifest", "qrcode.min.js", "qrcode-LICENSE.txt", "fonts", "icones");
+const PUBLIC = PAGES.concat("base.css", "commun.js", "enligne.js", "chiffres.js", "glisser.js", "animations-LICENSES.txt", "gestion.js", "fonts.css", "pro.css", "style.css", "tokens.css", "sw.js", "manifest.webmanifest", "qrcode.min.js", "qrcode-LICENSE.txt", "fonts", "icones");
 function changer(f, avant, apres) { const p = path.join(D, f), s = fs.readFileSync(p, "utf8"); if (!s.includes(avant)) throw new Error(f + " : introuvable, « " + avant.slice(0, 60) + " »"); fs.writeFileSync(p, s.split(avant).join(apres)); }
 fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D);
 PUBLIC.forEach((f) => fs.cpSync(path.join(R, f), path.join(D, f), { recursive: true }));

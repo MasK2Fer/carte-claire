@@ -144,6 +144,29 @@ function controlerTri() {
     await k.click("#vm-avant"); await k.click("#vm-avant"); ok("un mois sans vente le dit", /Aucune vente/.test(await k.innerText("#view")));
     await k.close();
 
+    console.log("Chiffres qui défilent et ordre du ticket");
+    var m = await ctx.newPage(); m.on("pageerror", function (e) { erreurs.push(e.message); });
+    await m.goto(base + "pro.html?demo#recettes"); await m.locator(".list .card").first().click();
+    var lu = function () { return m.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll("#live chiffre-defile"), function (e) { return { texte: e.textContent, vu: (e._internals || e).ariaLabel || e.getAttribute("aria-label"), n: +e.dataset.n }; }); }); };
+    await m.evaluate(function () { window.temoin = document.querySelector("#live chiffre-defile"); });
+    await m.fill("#f-prix", "27.5"); await m.fill("#q-0", "333"); await m.waitForTimeout(700); var l1 = await lu(), propre = function (x) { return String(x).replace(/\s/g, " "); };
+    ok("coût, pourcentage et prix conseillé : le chiffre qui défile est le bon", l1.length === 3 && l1.every(function (x) { return propre(x.texte) === propre(x.vu); }), JSON.stringify(l1));
+    ok("le chiffre reste en place au lieu d'être recréé", await m.evaluate(function () { return document.contains(window.temoin); }));
+    await m.goto("about:blank"); await m.goto(base + "pro.html?demo#ventes"); await m.click("#vv-saisie"); await m.click('[data-act="v-rang"]');
+    if (await m.locator("#glisser").count() === 0) { await m.locator(".rang").nth(1).click(); await m.locator(".rang").nth(0).click(); await m.click('[data-act="v-rang-ok"]'); await m.click('[data-act="v-rang"]'); }
+    await m.waitForFunction(function () { return !!window.glisserListe; }); await m.waitForTimeout(200);
+    var noms = function () { return m.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll("#glisser > .rang"), function (e) { return e.dataset.id; }); }); };
+    var n0 = await noms(), po = m.locator("#glisser .poignee"), b0 = await po.nth(0).boundingBox(), b2 = await po.nth(2).boundingBox();
+    await m.mouse.move(b0.x + 22, b0.y + 22); await m.mouse.down(); await m.mouse.move(b0.x + 22, b0.y + 40, { steps: 4 }); await m.mouse.move(b2.x + 22, b2.y + 30, { steps: 12 }); await m.waitForTimeout(150); await m.mouse.up(); await m.waitForTimeout(600);
+    var n1 = await noms(), voulu = [n0[1], n0[2], n0[0]].concat(n0.slice(3));
+    ok("une fiche glissée prend sa place", n1.join() === voulu.join(), n1.slice(0, 4).join());
+    ok("les numéros suivent", await m.evaluate(function () { return Array.prototype.every.call(document.querySelectorAll("#glisser > .rang .num"), function (e, i) { return e.textContent === String(i + 1); }); }));
+    await po.nth(0).focus(); await m.keyboard.press("Space"); await m.waitForTimeout(150); await m.keyboard.press("ArrowDown"); await m.waitForTimeout(300); await m.keyboard.press("Space"); await m.waitForTimeout(600);
+    voulu = [voulu[1], voulu[0]].concat(voulu.slice(2)); var n2 = await noms();
+    ok("au clavier aussi", n2.join() === voulu.join(), n2.slice(0, 4).join());
+    await m.click('[data-act="v-rang-ok"]');
+    ok("l'ordre est enregistré", (await m.evaluate(function () { return JSON.parse(localStorage.getItem("carte-claire-maquette-v1")).ordre; })).join() === voulu.join()); await m.close();
+
     console.log("Pages");
     for (var u of ["index.html", "carte.html", "mentions.html", "pro.html?demo#recettes", "pro.html?demo#allergenes", "pro.html?demo#carte", "pro.html?demo#ventes", "pro.html?demo#marges"]) {
       var n = await ctx.newPage(); n.on("pageerror", function (e) { erreurs.push(e.message); }); await n.goto(base + u); await n.waitForTimeout(250);

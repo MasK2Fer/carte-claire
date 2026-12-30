@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Fabrique chiffres.js et glisser.js : npm install && npm run fabriquer",
+  "scripts": { "fabriquer": "esbuild chiffres.src.js --bundle --minify --charset=utf8 --target=es2022 --legal-comments=none --banner:js='/* NumberFlow, licence MIT : animations-LICENSES.txt */' --outfile=../chiffres.js && esbuild glisser.src.js --bundle --minify --charset=utf8 --target=es2022 --legal-comments=none --banner:js='/* dnd kit, licence MIT : animations-LICENSES.txt */' --outfile=../glisser.js" },
+  "dependencies": { "@dnd-kit/dom": "0.5.4", "number-flow": "0.6.2" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

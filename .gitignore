@@ -3,3 +3,4 @@ dist-site/
 .wrangler/
 .dev.vars
 node_modules/
+animations/node_modules/
