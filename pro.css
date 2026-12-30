@@ -287,3 +287,9 @@ body.pro.locked { padding-bottom: 0; }
 #trad-details .field { margin-top: var(--space-md); }
 #trad-compte { margin-top: var(--space-sm); }
 .el-relu { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding-block: 4px; cursor: pointer; } .el-relu input { flex: none; width: 22px; height: 22px; margin: 0; }
+/* Chiffres qui défilent, et fiches à glisser dans l'ordre du ticket */
+chiffre-defile { font-variant-numeric: tabular-nums; --number-flow-mask-height: 0.15em; }
+.rang.glisse { grid-template-columns: 32px minmax(0, 1fr) 44px; padding-block: 4px; background: var(--color-paper); cursor: default; }
+.rang.glisse[data-dnd-dragging] { border-radius: var(--radius-pill); border-bottom-color: transparent; box-shadow: 0 12px 32px -8px oklch(21% 0.015 255 / .35); }
+.poignee { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--color-muted); cursor: grab; touch-action: none; }
+.poignee svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
