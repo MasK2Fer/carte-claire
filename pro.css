@@ -294,3 +294,13 @@ chiffre-defile { font-variant-numeric: tabular-nums; --number-flow-mask-height: 
 .poignee { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--color-muted); cursor: grab; touch-action: none; }
 .poignee svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .tete-calc { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: var(--color-muted); font-size: var(--text-sm); } .tete-calc b { color: var(--color-ink); font-weight: 600; }
+
+/* Écrans simplifiés */
+.depasse { appearance: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; width: 100%; min-height: 44px; padding: 12px 0; border: 0; border-top: 1px solid color-mix(in oklab, var(--color-error) 18%, transparent); background: none; color: var(--color-ink); font: 500 var(--text-md)/1.35 var(--font-body); text-align: left; cursor: pointer; }
+.depasse > .small { grid-column: 1 / -1; font-weight: 400; color: var(--color-ink-2); }
+.depasse > .num { color: var(--color-error); }
+.vente .etat:empty { display: none; }
+.pied-fiche { position: sticky; bottom: calc(-1 * (var(--space-lg) + env(safe-area-inset-bottom, 0px))); z-index: var(--z-raised); display: flex; flex-direction: column; gap: 12px; margin-inline: calc(var(--space-md) * -1); padding: 12px var(--space-md) calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--color-paper); border-top: 1px solid var(--color-rule); }
+.pied-fiche .btn.primary { width: 100%; }
+.plus-style { display: flex; flex-direction: column; gap: 24px; padding-top: 12px; }
+@media (min-width: 60rem) { .pied-fiche { margin-inline: -28px; padding-inline: 28px; } }
